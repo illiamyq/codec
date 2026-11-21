@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.24)
+project(mycodec LANGUAGES CXX CUDA)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CUDA_STANDARD 17)
+set(CMAKE_CUDA_STANDARD_REQUIRED ON)
+set(CMAKE_CUDA_ARCHITECTURES 86)
+
+find_package(OpenMP REQUIRED)
+
+add_executable(hello_cpu src/hello_cpu.cpp)
+
+add_executable(hello_omp src/hello_omp.cpp)
+target_link_libraries(hello_omp PRIVATE OpenMP::OpenMP_CXX)
+
+add_executable(hello_cuda src/hello_cuda.cu)
+
+add_library(codec_core STATIC src/cli.cpp src/timing.cpp src/video_io.cpp)
+target_include_directories(codec_core PUBLIC src)
+
+add_executable(mycodec src/main.cpp)
+target_link_libraries(mycodec PRIVATE codec_core)
