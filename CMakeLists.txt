@@ -20,8 +20,12 @@ add_library(codec_core STATIC
     src/cli.cpp
     src/timing.cpp
     src/video_io.cpp
-    src/tables.cpp)
+    src/tables.cpp
+    src/stages_cpu.cpp)
 target_include_directories(codec_core PUBLIC src)
 
 add_executable(mycodec src/main.cpp)
 target_link_libraries(mycodec PRIVATE codec_core)
+
+add_executable(test_stages tests/test_stages.cpp)
+target_link_libraries(test_stages PRIVATE codec_core)
