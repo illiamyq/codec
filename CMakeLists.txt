@@ -16,7 +16,11 @@ target_link_libraries(hello_omp PRIVATE OpenMP::OpenMP_CXX)
 
 add_executable(hello_cuda src/hello_cuda.cu)
 
-add_library(codec_core STATIC src/cli.cpp src/timing.cpp src/video_io.cpp)
+add_library(codec_core STATIC
+    src/cli.cpp
+    src/timing.cpp
+    src/video_io.cpp
+    src/tables.cpp)
 target_include_directories(codec_core PUBLIC src)
 
 add_executable(mycodec src/main.cpp)
