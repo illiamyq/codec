@@ -10,6 +10,8 @@ struct Options {
     int width = 0;
     int height = 0;
     int fps = 0;
+    int quality = 90;
+    int restart = -1;
 };
 
 bool parse_args(int argc, char** argv, Options& opts, std::string& error);

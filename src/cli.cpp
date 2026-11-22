@@ -7,8 +7,9 @@
 // bazowa obsluga tych opcji w parse_args i - usage dla odniesienia w terminalu bezposrednio 
 
 std::string usage() {
-    return "uzycie: mycodec encode --mode intra --device cpu|omp|cuda [--size WxH] [--fps N] [--json plik] wejscie wyjscie\n"
-           "wejscie: .y4m (420 lub 444) albo surowy RGB24 (wymaga --size)\n";
+    return "uzycie: mycodec encode --mode intra --device cpu|omp|cuda [--quality N] [--restart N] [--size WxH] [--fps N] [--json plik] wejscie wyjscie\n"
+           "wejscie: .y4m (4:2:0) albo surowy RGB24 (wymaga --size)\n"
+           "--restart: liczba MCU na segment (domyslnie jeden wiersz MCU, 0 = bez restartow)\n";
 }
 
 bool parse_args(int argc, char** argv, Options& opts, std::string& error) {
@@ -19,7 +20,8 @@ bool parse_args(int argc, char** argv, Options& opts, std::string& error) {
     std::vector<std::string> positional;
     for (int i = 2; i < argc; i++) {
         const std::string arg = argv[i];
-        if (arg == "--mode" || arg == "--device" || arg == "--size" || arg == "--fps" || arg == "--json") {
+        if (arg == "--mode" || arg == "--device" || arg == "--size" || arg == "--fps" ||
+            arg == "--json" || arg == "--quality" || arg == "--restart") {
             if (i + 1 >= argc) {
                 error = "brak wartosci dla " + arg;
                 return false;
@@ -33,6 +35,14 @@ bool parse_args(int argc, char** argv, Options& opts, std::string& error) {
                 opts.fps = std::atoi(value.c_str());
             } else if (arg == "--json") {
                 opts.json_path = value;
+            } else if (arg == "--quality") {
+                opts.quality = std::atoi(value.c_str());
+            } else if (arg == "--restart") {
+                opts.restart = std::atoi(value.c_str());
+                if (opts.restart < 0) {
+                    error = "--restart musi byc >= 0";
+                    return false;
+                }
             } else {
                 const size_t x = value.find('x');
                 if (x == std::string::npos) {
@@ -55,6 +65,10 @@ bool parse_args(int argc, char** argv, Options& opts, std::string& error) {
     }
     if (opts.device != "cpu" && opts.device != "omp" && opts.device != "cuda") {
         error = "--device musi byc: cpu, omp albo cuda";
+        return false;
+    }
+    if (opts.quality < 1 || opts.quality > 100) {
+        error = "--quality musi byc w zakresie 1..100";
         return false;
     }
     if (positional.size() != 2) {
