@@ -21,7 +21,9 @@ add_library(codec_core STATIC
     src/timing.cpp
     src/video_io.cpp
     src/tables.cpp
-    src/stages_cpu.cpp)
+    src/stages_cpu.cpp
+    src/huffman.cpp
+)
 target_include_directories(codec_core PUBLIC src)
 
 add_executable(mycodec src/main.cpp)
