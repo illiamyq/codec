@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include "cli.hpp"
+#include "jpeg_writer.hpp"
 #include "layout.hpp"
 #include "stages_cpu.hpp"
 #include "tables.hpp"
@@ -49,6 +50,10 @@ int main(int argc, char** argv) {
     const bool rgb = info.format == PixelFormat::RGB24;
     const Layout layout = make_layout(info.width, info.height);
     const int restart = opts.restart < 0 ? layout.mcu_cols : opts.restart;
+    if (info.width > 65535 || info.height > 65535 || restart > 65535) {
+        std::cerr << "rozdzielczosc i --restart musza byc <= 65535\n";
+        return 1;
+    }
     const QuantTables tables = make_quant_tables(opts.quality);
 
     std::ofstream output(opts.output, std::ios::binary);
@@ -67,6 +72,9 @@ int main(int argc, char** argv) {
     StageRecord rec_zigzag = make_record("zigzag", info);
     StageRecord rec_dpcm = make_record("dpcm", info);
     StageRecord rec_rle = make_record("rle", info);
+    StageRecord rec_head = make_record("naglowki_jpeg", info);
+    StageRecord rec_huff = make_record("huffman", info);
+    StageRecord rec_write = make_record("zapis", info);
 
     Frame frame;
     std::vector<uint8_t> y, cb, cr, cb_full, cr_full;
@@ -74,6 +82,7 @@ int main(int argc, char** argv) {
     std::vector<int16_t> coef;
     std::vector<RleSymbol> symbols;
     std::vector<uint8_t> counts;
+    std::vector<uint8_t> jpeg;
     int frames = 0;
 
     while (true) {
@@ -114,8 +123,27 @@ int main(int argc, char** argv) {
         for (uint8_t c : counts) used += c;
         rec_rle.bytes += used * sizeof(RleSymbol);
 
+        timed(rec_head, [&] {
+            jpeg.clear();
+            write_headers(jpeg, layout, tables, restart);
+        });
+        const size_t head_size = jpeg.size();
+        rec_head.bytes += head_size;
+
+        timed(rec_huff, [&] {
+            encode_scan(jpeg, symbols, counts, layout, restart);
+            write_eoi(jpeg);
+        });
+        rec_huff.bytes += jpeg.size() - head_size;
+
+        timed(rec_write, [&] {
+            output.write(reinterpret_cast<const char*>(jpeg.data()), static_cast<std::streamsize>(jpeg.size()));
+        });
+        rec_write.bytes += jpeg.size();
+
         frames++;
     }
+    output.close();
     if (frames == 0) {
         std::cerr << "brak klatek w pliku wejsciowym\n";
         return 1;
@@ -135,6 +163,9 @@ int main(int argc, char** argv) {
     records.push_back(rec_zigzag);
     records.push_back(rec_dpcm);
     records.push_back(rec_rle);
+    records.push_back(rec_head);
+    records.push_back(rec_huff);
+    records.push_back(rec_write);
     for (StageRecord& r : records) r.frames = frames;
 
     const std::string json = to_json(records);
