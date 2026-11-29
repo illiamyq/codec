@@ -1,5 +1,6 @@
 #include "jpeg_writer.hpp"
-
+#include <algorithm>
+#include "parallel.hpp"
 namespace {
 
 void put8(std::vector<uint8_t>& out, int v) {
@@ -121,21 +122,31 @@ void write_headers(std::vector<uint8_t>& out, const Layout& layout, const QuantT
 
 void encode_scan(std::vector<uint8_t>& out, const std::vector<RleSymbol>& symbols,
                  const std::vector<uint8_t>& counts, const Layout& layout, int restart) {
-    BitWriter writer(out);
-    int rst = 0;
-    for (int m = 0; m < layout.mcus; m++) {
-        if (restart > 0 && m > 0 && m % restart == 0) {
-            writer.marker(static_cast<uint8_t>(0xD0 + rst));
-            rst = (rst + 1) & 7;
+    const int seg_len = restart > 0 ? restart : layout.mcus;
+    const int segments = (layout.mcus + seg_len - 1) / seg_len;
+    std::vector<std::vector<uint8_t>> parts(static_cast<size_t>(segments));
+#pragma omp parallel for schedule(dynamic) num_threads(g_threads) if (g_threads > 1 && segments > 1)
+    for (int s = 0; s < segments; s++) {
+        BitWriter writer(parts[static_cast<size_t>(s)]);
+        const int first = s * seg_len;
+        const int last = std::min(layout.mcus, first + seg_len);
+        for (int m = first; m < last; m++) {
+            for (int k = 0; k < 6; k++) {
+                const bool chroma = k >= 4;
+                const size_t block = static_cast<size_t>(m) * 6 + k;
+                encode_block(writer, symbols.data() + block * 64, counts[block],
+                             huff_code(false, chroma), huff_code(true, chroma));
+            }
         }
-        for (int k = 0; k < 6; k++) {
-            const bool chroma = k >= 4;
-            const size_t block = static_cast<size_t>(m) * 6 + k;
-            encode_block(writer, symbols.data() + block * 64, counts[block],
-                         huff_code(false, chroma), huff_code(true, chroma));
-        }
+        writer.flush();
     }
-    writer.flush();
+    for (int s = 0; s < segments; s++) {
+        if (s > 0) {
+            out.push_back(0xFF);
+            out.push_back(static_cast<uint8_t>(0xD0 + ((s - 1) & 7)));
+        }
+        out.insert(out.end(), parts[static_cast<size_t>(s)].begin(), parts[static_cast<size_t>(s)].end());
+    }
 }
 
 void write_eoi(std::vector<uint8_t>& out) {

@@ -25,6 +25,7 @@ add_library(codec_core STATIC
     src/huffman.cpp
     src/jpeg_writer.cpp)
 target_include_directories(codec_core PUBLIC src)
+target_link_libraries(codec_core PUBLIC OpenMP::OpenMP_CXX)
 
 add_executable(mycodec src/main.cpp)
 target_link_libraries(mycodec PRIVATE codec_core)

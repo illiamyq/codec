@@ -1,9 +1,11 @@
 #include "stages_cpu.hpp"
 #include <algorithm>
 #include <cmath>
+#include "parallel.hpp"
 
 // potok jak w jpeg baseline https://www.comp.nus.edu.sg/~cs5342/readings/wallace.pdf
 // TODO huffman pozniej
+// rownoleglosc OpenMP: przy g_threads = 1 (urzadzenie cpu) petle ida sekwencyjnie, przy g_threads > 1 (omp) rownolegle
 
 namespace {
 
@@ -15,6 +17,8 @@ uint8_t clamp8(float v) {
 void pad_plane(const uint8_t* src, int sw, int sh, int dw, int dh, std::vector<uint8_t>& dst) {
     // dopelnia for each row and column, repeat last pixel in row/column if needed
     dst.resize(static_cast<size_t>(dw) * dh);
+    // rozne wiersze dla roznych watkow
+#pragma omp parallel for num_threads(g_threads) if (g_threads > 1)
     for (int y = 0; y < dh; y++) {
         const uint8_t* row = src + static_cast<size_t>(std::min(y, sh - 1)) * sw;
         uint8_t* out = dst.data() + static_cast<size_t>(y) * dw;
@@ -63,6 +67,8 @@ void rgb_to_ycbcr(const uint8_t* rgb, const Layout& layout,
     y.resize(n);
     cb.resize(n);
     cr.resize(n);
+    // rozne wiersze obrazu dla roznych watkow
+#pragma omp parallel for num_threads(g_threads) if (g_threads > 1)
     for (int row = 0; row < layout.ph; row++) {
         const uint8_t* line = rgb + static_cast<size_t>(std::min(row, layout.height - 1)) * layout.width * 3;
         for (int col = 0; col < layout.pw; col++) {
@@ -84,6 +90,8 @@ void subsample_420(const std::vector<uint8_t>& cb_full, const std::vector<uint8_
                    const Layout& layout, std::vector<uint8_t>& cb, std::vector<uint8_t>& cr) {
     cb.resize(static_cast<size_t>(layout.cw) * layout.ch);
     cr.resize(static_cast<size_t>(layout.cw) * layout.ch);
+    // rozne wiersze chrominancji dla roznych watkow
+#pragma omp parallel for num_threads(g_threads) if (g_threads > 1)
     for (int y = 0; y < layout.ch; y++) {
         for (int x = 0; x < layout.cw; x++) {
             const size_t i = static_cast<size_t>(2 * y) * layout.pw + 2 * x;
@@ -98,31 +106,34 @@ void subsample_420(const std::vector<uint8_t>& cb_full, const std::vector<uint8_
 void split_blocks(const std::vector<uint8_t>& y, const std::vector<uint8_t>& cb,
                   const std::vector<uint8_t>& cr, const Layout& layout, std::vector<float>& blocks) {
     blocks.resize(static_cast<size_t>(layout.blocks) * 64);
-    for (int my = 0; my < layout.mcu_rows; my++) {
-        for (int mx = 0; mx < layout.mcu_cols; mx++) {
-            // MCU na ktorym (lewy gorny, prawy gorny, lewy dolny, prawy dolny), potem Cb, potem Cr.
-            const size_t mcu = static_cast<size_t>(my) * layout.mcu_cols + mx;
-            for (int k = 0; k < 6; k++) {
-                const uint8_t* plane;
-                int stride;
-                int x0;
-                int y0;
-                if (k < 4) {
-                    plane = y.data();
-                    stride = layout.pw;
-                    x0 = mx * 16 + (k & 1) * 8;
-                    y0 = my * 16 + (k >> 1) * 8;
-                } else {
-                    plane = (k == 4 ? cb : cr).data();
-                    stride = layout.cw;
-                    x0 = mx * 8;
-                    y0 = my * 8;
-                }
-                float* dst = blocks.data() + (mcu * 6 + k) * 64;
-                for (int r = 0; r < 8; r++) {
-                    for (int c = 0; c < 8; c++) {
-                        dst[r * 8 + c] = static_cast<float>(plane[static_cast<size_t>(y0 + r) * stride + x0 + c]) - 128.0f;
-                    }
+    // jedna petla po liniowym numerze MCU zamiast podwojnej (my, mx): MSVC ma OpenMP 2.0 bez collapse,
+    // a wiecej MCU niz wierszy MCU lepiej rozkladaja sie na watki
+#pragma omp parallel for num_threads(g_threads) if (g_threads > 1)
+    for (int m = 0; m < layout.mcus; m++) {
+        const int my = m / layout.mcu_cols;
+        const int mx = m % layout.mcu_cols;
+        // MCU na ktorym (lewy gorny, prawy gorny, lewy dolny, prawy dolny), potem Cb, potem Cr.
+        const size_t mcu = static_cast<size_t>(m);
+        for (int k = 0; k < 6; k++) {
+            const uint8_t* plane;
+            int stride;
+            int x0;
+            int y0;
+            if (k < 4) {
+                plane = y.data();
+                stride = layout.pw;
+                x0 = mx * 16 + (k & 1) * 8;
+                y0 = my * 16 + (k >> 1) * 8;
+            } else {
+                plane = (k == 4 ? cb : cr).data();
+                stride = layout.cw;
+                x0 = mx * 8;
+                y0 = my * 8;
+            }
+            float* dst = blocks.data() + (mcu * 6 + k) * 64;
+            for (int r = 0; r < 8; r++) {
+                for (int c = 0; c < 8; c++) {
+                    dst[r * 8 + c] = static_cast<float>(plane[static_cast<size_t>(y0 + r) * stride + x0 + c]) - 128.0f;
                 }
             }
         }
@@ -132,8 +143,10 @@ void split_blocks(const std::vector<uint8_t>& y, const std::vector<uint8_t>& cb,
 // najpierw tmp = C * X (transformata kolumn), potem X = tmp * C^T -wierszy. i generalnie wiesrzy po kolumnach, bo w C++ ? wiersze sa w pamieci ciagle. Dla kazdego bloku 8x8 osobno. (autocomplete)
 void dct_blocks(std::vector<float>& blocks, int nblocks) {
     const float* c = dct_matrix();
-    float tmp[64];
+    // bloki sa niezalezne; tmp jest teraz wewnatrz petli, zeby kazdy watek mial wlasne
+#pragma omp parallel for num_threads(g_threads) if (g_threads > 1)
     for (int b = 0; b < nblocks; b++) {
+        float tmp[64];
         float* x = blocks.data() + static_cast<size_t>(b) * 64;
         for (int u = 0; u < 8; u++) {
             for (int j = 0; j < 8; j++) {
@@ -158,6 +171,8 @@ void dct_blocks(std::vector<float>& blocks, int nblocks) {
 void quantize(const std::vector<float>& blocks, const Layout& layout, const QuantTables& tables,
               std::vector<int16_t>& coef) {
     coef.resize(static_cast<size_t>(layout.blocks) * 64);
+    // rozne bloki dla roznych watkow
+#pragma omp parallel for num_threads(g_threads) if (g_threads > 1)
     for (int b = 0; b < layout.blocks; b++) {
         const uint8_t* q = (b % 6 < 4) ? tables.luma : tables.chroma;
         const float* in = blocks.data() + static_cast<size_t>(b) * 64;
@@ -167,8 +182,10 @@ void quantize(const std::vector<float>& blocks, const Layout& layout, const Quan
 }
 
 void zigzag(std::vector<int16_t>& coef, int nblocks) {
-    int16_t tmp[64];
+    // tmp wewnatrz petli, zeby kazdy watek mial wlasne
+#pragma omp parallel for num_threads(g_threads) if (g_threads > 1)
     for (int b = 0; b < nblocks; b++) {
+        int16_t tmp[64];
         int16_t* blk = coef.data() + static_cast<size_t>(b) * 64;
         for (int i = 0; i < 64; i++) tmp[i] = blk[i];
         for (int i = 0; i < 64; i++) blk[i] = tmp[kZigzag[i]];
@@ -177,27 +194,39 @@ void zigzag(std::vector<int16_t>& coef, int nblocks) {
 
 // i wlasnie zamiana DC kazdego bloku na roznice wzgledem poprzedniego bloku // ostatnie DC osobno dla Y (0), Cb (1) i Cr; na starcie 0
 void dpcm_dc(std::vector<int16_t>& coef, const Layout& layout, int restart) {
-    int prev[3] = {0, 0, 0};
-    for (int m = 0; m < layout.mcus; m++) {
-        if (restart > 0 && m % restart == 0) prev[0] = prev[1] = prev[2] = 0;
-        for (int k = 0; k < 6; k++) {
-            // w mcu 0-3 y, 4 Cb, 5 to Cr
-            // (cztery bloki Y jednego MCU dziela jeden predyktor i ida po kolei)
-            const int comp = k < 4 ? 0 : k - 3;
-            
-            int16_t* blk = coef.data() + (static_cast<size_t>(m) * 6 + k) * 64; // co 64 wspolczynnikow bloku, w tym DC na pozycji 0 / predyktorem jest roznica DC
-            const int dc = blk[0];
-            blk[0] = static_cast<int16_t>(dc - prev[comp]);
-            prev[comp] = dc;
+    // dlugosc segmentu w MCU; bez restartow (restart = 0) caly obraz to jeden segment
+    const int seg_len = restart > 0 ? restart : layout.mcus;
+    // liczba segmentow (w gore); kazdy ma wlasne predyktory, wiec segmenty sa niezalezne od siebie
+    const int segments = (layout.mcus + seg_len - 1) / seg_len;
+    // segmenty rozdzielone miedzy watki; przy jednym segmencie nie ma czego rownoleglic
+#pragma omp parallel for num_threads(g_threads) if (g_threads > 1 && segments > 1)
+    for (int s = 0; s < segments; s++) {
+        int prev[3] = {0, 0, 0};
+        // zakres MCU tego segmentu: [first, last)
+        const int first = s * seg_len;
+        const int last = std::min(layout.mcus, first + seg_len);
+        for (int m = first; m < last; m++) {
+            for (int k = 0; k < 6; k++) {
+                // w mcu 0-3 y, 4 Cb, 5 to Cr
+                // (cztery bloki Y jednego MCU dziela jeden predyktor i ida po kolei)
+                const int comp = k < 4 ? 0 : k - 3;
+                
+                int16_t* blk = coef.data() + (static_cast<size_t>(m) * 6 + k) * 64; // co 64 wspolczynnikow bloku, w tym DC na pozycji 0 / predyktorem jest roznica DC
+                const int dc = blk[0];
+                blk[0] = static_cast<int16_t>(dc - prev[comp]);
+                prev[comp] = dc;
+            }
         }
     }
 }
 
-// walace 7.1 z uzupelnieniem eob i 64 miejsca na blok (tyle symboli moze byc maksymalnie), wypelnione zerami
+// walace 7.1 z uzupelnieniem eob i 64 miejsca na blok (tyle symboli moze byc maksymalnie), bez zerowania: za counts[b] nic nie jest czytane
 void rle(const std::vector<int16_t>& coef, int nblocks,
          std::vector<RleSymbol>& symbols, std::vector<uint8_t>& counts) {
-    symbols.assign(static_cast<size_t>(nblocks) * 64, RleSymbol{0, 0, 0});
-    counts.assign(static_cast<size_t>(nblocks), 0);
+    symbols.resize(static_cast<size_t>(nblocks) * 64);
+    counts.resize(static_cast<size_t>(nblocks));
+    // czas bloku zalezy od danych, wiec dynamiczny podzial iteracji (po 64 bloki)
+#pragma omp parallel for schedule(dynamic, 64) num_threads(g_threads) if (g_threads > 1)
     for (int b = 0; b < nblocks; b++) {
         const int16_t* blk = coef.data() + static_cast<size_t>(b) * 64;
         RleSymbol* out = symbols.data() + static_cast<size_t>(b) * 64;
