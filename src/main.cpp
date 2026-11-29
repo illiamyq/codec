@@ -5,6 +5,7 @@
 #include "cli.hpp"
 #include "jpeg_writer.hpp"
 #include "layout.hpp"
+#include "parallel.hpp"
 #include "stages_cpu.hpp"
 #include "tables.hpp"
 #include "timing.hpp"
@@ -19,8 +20,8 @@ void timed(StageRecord& record, F&& body) {
     record.time_ms += timer.elapsed_ms();
 }
 
-StageRecord make_record(const std::string& name, const VideoInfo& info) {
-    return StageRecord{name, 0.0, 0, "cpu", info.width, info.height, 0};
+StageRecord make_record(const std::string& name, const VideoInfo& info, const std::string& device, int threads) {
+    return StageRecord{name, 0.0, 0, device, info.width, info.height, 0, threads};
 }
 
 }
@@ -32,10 +33,16 @@ int main(int argc, char** argv) {
         std::cerr << error << "\n" << usage();
         return 2;
     }
-    if (opts.device != "cpu") {
-        std::cerr << "urzadzenie " << opts.device << " bedzie dodane w kolejnych krokach\n";
+    if (opts.device == "cuda") {
+        std::cerr << "kolejna obsluga cuda\n";
         return 3;
     }
+    if (opts.device != "omp" && opts.threads != 0) {
+        std::cerr << "--threads dotyczy tylko --device omp\n";
+        return 2;
+    }
+    const int threads = opts.device == "omp" ? (opts.threads > 0 ? opts.threads : omp_get_max_threads()) : 1;
+    set_threads(threads);
 
     VideoReader reader;
     if (!reader.open(opts.input, opts.width, opts.height, opts.fps, error)) {
@@ -62,19 +69,20 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    StageRecord rec_read = make_record("wczytanie", info);
-    StageRecord rec_color = make_record("kolor_ycbcr", info);
-    StageRecord rec_sub = make_record("podprobkowanie", info);
-    StageRecord rec_pad = make_record("padding", info);
-    StageRecord rec_split = make_record("bloki", info);
-    StageRecord rec_dct = make_record("dct", info);
-    StageRecord rec_quant = make_record("kwantyzacja", info);
-    StageRecord rec_zigzag = make_record("zigzag", info);
-    StageRecord rec_dpcm = make_record("dpcm", info);
-    StageRecord rec_rle = make_record("rle", info);
-    StageRecord rec_head = make_record("naglowki_jpeg", info);
-    StageRecord rec_huff = make_record("huffman", info);
-    StageRecord rec_write = make_record("zapis", info);
+    const std::string device = opts.device;
+    StageRecord rec_read = make_record("wczytanie", info, "cpu", 1);
+    StageRecord rec_color = make_record("kolor_ycbcr", info, device, threads);
+    StageRecord rec_sub = make_record("podprobkowanie", info, device, threads);
+    StageRecord rec_pad = make_record("padding", info, device, threads);
+    StageRecord rec_split = make_record("bloki", info, device, threads);
+    StageRecord rec_dct = make_record("dct", info, device, threads);
+    StageRecord rec_quant = make_record("kwantyzacja", info, device, threads);
+    StageRecord rec_zigzag = make_record("zigzag", info, device, threads);
+    StageRecord rec_dpcm = make_record("dpcm", info, device, threads);
+    StageRecord rec_rle = make_record("rle", info, device, threads);
+    StageRecord rec_head = make_record("naglowki_jpeg", info, "cpu", 1);
+    StageRecord rec_huff = make_record("huffman", info, device, threads);
+    StageRecord rec_write = make_record("zapis", info, "cpu", 1);
 
     Frame frame;
     std::vector<uint8_t> y, cb, cr, cb_full, cr_full;

@@ -12,7 +12,7 @@ std::string to_json(const std::vector<StageRecord>& records) {
         out << "  {\"etap\": \"" << r.stage << "\", \"czas_ms\": " << time_buf
             << ", \"bajty\": " << r.bytes << ", \"urzadzenie\": \"" << r.device
             << "\", \"rozdzielczosc\": \"" << r.width << "x" << r.height
-            << "\", \"klatki\": " << r.frames << "}";
+            << "\", \"klatki\": " << r.frames << ", \"watki\": " << r.threads << "}";
         out << (i + 1 < records.size() ? ",\n" : "\n");
     }
     out << "]\n";

@@ -12,6 +12,7 @@ struct Options {
     int fps = 0;
     int quality = 90;
     int restart = -1;
+    int threads = 0;
 };
 
 bool parse_args(int argc, char** argv, Options& opts, std::string& error);

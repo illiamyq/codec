@@ -12,6 +12,7 @@ struct StageRecord {
     int width;
     int height;
     int frames;
+    int threads;
 };
 
 class Timer {

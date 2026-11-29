@@ -9,7 +9,8 @@
 std::string usage() {
     return "uzycie: mycodec encode --mode intra --device cpu|omp|cuda [--quality N] [--restart N] [--size WxH] [--fps N] [--json plik] wejscie wyjscie\n"
            "wejscie: .y4m (4:2:0) albo surowy RGB24 (wymaga --size)\n"
-           "--restart: liczba MCU na segment (domyslnie jeden wiersz MCU, 0 = bez restartow)\n";
+           "--restart: liczba MCU na segment (domyslnie jeden wiersz MCU, 0 = bez restartow)\n"
+           "--threads: liczba watkow, tylko dla --device omp (domyslnie wszystkie)\n";
 }
 
 bool parse_args(int argc, char** argv, Options& opts, std::string& error) {
@@ -21,7 +22,7 @@ bool parse_args(int argc, char** argv, Options& opts, std::string& error) {
     for (int i = 2; i < argc; i++) {
         const std::string arg = argv[i];
         if (arg == "--mode" || arg == "--device" || arg == "--size" || arg == "--fps" ||
-            arg == "--json" || arg == "--quality" || arg == "--restart") {
+            arg == "--json" || arg == "--quality" || arg == "--restart" || arg == "--threads") {
             if (i + 1 >= argc) {
                 error = "brak wartosci dla " + arg;
                 return false;
@@ -41,6 +42,12 @@ bool parse_args(int argc, char** argv, Options& opts, std::string& error) {
                 opts.restart = std::atoi(value.c_str());
                 if (opts.restart < 0) {
                     error = "--restart musi byc >= 0";
+                    return false;
+                }
+            } else if (arg == "--threads") {
+                opts.threads = std::atoi(value.c_str());
+                if (opts.threads < 1) {
+                    error = "--threads musi byc >= 1";
                     return false;
                 }
             } else {
