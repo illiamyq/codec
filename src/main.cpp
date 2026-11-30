@@ -1,8 +1,11 @@
+#include <exception>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <string>
 #include <vector>
 #include "cli.hpp"
+#include "gpu_pipeline.hpp"
 #include "jpeg_writer.hpp"
 #include "layout.hpp"
 #include "parallel.hpp"
@@ -33,15 +36,13 @@ int main(int argc, char** argv) {
         std::cerr << error << "\n" << usage();
         return 2;
     }
-    if (opts.device == "cuda") {
-        std::cerr << "kolejna obsluga cuda\n";
-        return 3;
-    }
-    if (opts.device != "omp" && opts.threads != 0) {
-        std::cerr << "--threads dotyczy tylko --device omp\n";
+    const bool omp = opts.device == "omp";
+    const bool cuda = opts.device == "cuda";
+    if (opts.device == "cpu" && opts.threads != 0) {
+        std::cerr << "--threads dotyczy tylko --device omp lub cuda\n";
         return 2;
     }
-    const int threads = opts.device == "omp" ? (opts.threads > 0 ? opts.threads : omp_get_max_threads()) : 1;
+    const int threads = (omp || cuda) ? (opts.threads > 0 ? opts.threads : omp_get_max_threads()) : 1;
     set_threads(threads);
 
     VideoReader reader;
@@ -69,19 +70,28 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    const uint64_t plane_px = static_cast<uint64_t>(layout.pw) * layout.ph;
+    const uint64_t chroma_px = static_cast<uint64_t>(layout.cw) * layout.ch;
+    const uint64_t block_elems = static_cast<uint64_t>(layout.blocks) * 64;
+
     const std::string device = opts.device;
+    const std::string stage_device = cuda ? "cuda" : device;
+    const int stage_threads = cuda ? 0 : threads;
+    const std::string cpu_device = (omp || cuda) ? "omp" : "cpu";
     StageRecord rec_read = make_record("wczytanie", info, "cpu", 1);
-    StageRecord rec_color = make_record("kolor_ycbcr", info, device, threads);
-    StageRecord rec_sub = make_record("podprobkowanie", info, device, threads);
-    StageRecord rec_pad = make_record("padding", info, device, threads);
-    StageRecord rec_split = make_record("bloki", info, device, threads);
-    StageRecord rec_dct = make_record("dct", info, device, threads);
-    StageRecord rec_quant = make_record("kwantyzacja", info, device, threads);
-    StageRecord rec_zigzag = make_record("zigzag", info, device, threads);
-    StageRecord rec_dpcm = make_record("dpcm", info, device, threads);
-    StageRecord rec_rle = make_record("rle", info, device, threads);
+    StageRecord rec_h2d = make_record("h2d", info, "cuda", 0);
+    StageRecord rec_color = make_record("kolor_ycbcr", info, stage_device, stage_threads);
+    StageRecord rec_sub = make_record("podprobkowanie", info, stage_device, stage_threads);
+    StageRecord rec_pad = make_record("padding", info, stage_device, stage_threads);
+    StageRecord rec_split = make_record("bloki", info, stage_device, stage_threads);
+    StageRecord rec_dct = make_record("dct", info, stage_device, stage_threads);
+    StageRecord rec_quant = make_record("kwantyzacja", info, stage_device, stage_threads);
+    StageRecord rec_zigzag = make_record("zigzag", info, stage_device, stage_threads);
+    StageRecord rec_dpcm = make_record("dpcm", info, stage_device, stage_threads);
+    StageRecord rec_d2h = make_record("d2h", info, "cuda", 0);
+    StageRecord rec_rle = make_record("rle", info, cpu_device, threads);
     StageRecord rec_head = make_record("naglowki_jpeg", info, "cpu", 1);
-    StageRecord rec_huff = make_record("huffman", info, device, threads);
+    StageRecord rec_huff = make_record("huffman", info, cpu_device, threads);
     StageRecord rec_write = make_record("zapis", info, "cpu", 1);
 
     Frame frame;
@@ -93,63 +103,99 @@ int main(int argc, char** argv) {
     std::vector<uint8_t> jpeg;
     int frames = 0;
 
-    while (true) {
-        Timer read_timer;
-        const bool ok = reader.next(frame);
-        const double read_elapsed = read_timer.elapsed_ms();
-        if (!ok) break;
-        rec_read.time_ms += read_elapsed;
-        rec_read.bytes += frame.data.size();
-
-        if (rgb) {
-            timed(rec_color, [&] { cpu::rgb_to_ycbcr(frame.data.data(), layout, y, cb_full, cr_full); });
-            rec_color.bytes += y.size() + cb_full.size() + cr_full.size();
-            timed(rec_sub, [&] { cpu::subsample_420(cb_full, cr_full, layout, cb, cr); });
-            rec_sub.bytes += cb.size() + cr.size();
-        } else {
-            timed(rec_pad, [&] { cpu::pad_yuv420(frame.data.data(), layout, y, cb, cr); });
-            rec_pad.bytes += y.size() + cb.size() + cr.size();
+    try {
+        std::unique_ptr<GpuPipeline> gpu;
+        if (cuda) {
+            gpu = std::make_unique<GpuPipeline>(layout, rgb, reader.frame_bytes(), tables, restart);
         }
 
-        timed(rec_split, [&] { cpu::split_blocks(y, cb, cr, layout, blocks); });
-        rec_split.bytes += blocks.size() * sizeof(float);
+        while (true) {
+            Timer read_timer;
+            const bool ok = reader.next(frame);
+            const double read_elapsed = read_timer.elapsed_ms();
+            if (!ok) break;
+            rec_read.time_ms += read_elapsed;
+            rec_read.bytes += frame.data.size();
 
-        timed(rec_dct, [&] { cpu::dct_blocks(blocks, layout.blocks); });
-        rec_dct.bytes += blocks.size() * sizeof(float);
+            if (cuda) {
+                rec_h2d.time_ms += gpu->upload(frame.data.data(), frame.data.size());
+                rec_h2d.bytes += frame.data.size();
+                if (rgb) {
+                    rec_color.time_ms += gpu->color();
+                    rec_color.bytes += 3 * plane_px;
+                    rec_sub.time_ms += gpu->subsample();
+                    rec_sub.bytes += 2 * chroma_px;
+                } else {
+                    rec_pad.time_ms += gpu->pad();
+                    rec_pad.bytes += plane_px + 2 * chroma_px;
+                }
+                rec_split.time_ms += gpu->split_blocks();
+                rec_split.bytes += block_elems * sizeof(float);
+                rec_dct.time_ms += gpu->dct();
+                rec_dct.bytes += block_elems * sizeof(float);
+                rec_quant.time_ms += gpu->quantize();
+                rec_quant.bytes += block_elems * sizeof(int16_t);
+                rec_zigzag.time_ms += gpu->zigzag();
+                rec_zigzag.bytes += block_elems * sizeof(int16_t);
+                rec_dpcm.time_ms += gpu->dpcm();
+                rec_dpcm.bytes += block_elems * sizeof(int16_t);
+                rec_d2h.time_ms += gpu->download_coef(coef);
+                rec_d2h.bytes += block_elems * sizeof(int16_t);
+            } else {
+                if (rgb) {
+                    timed(rec_color, [&] { cpu::rgb_to_ycbcr(frame.data.data(), layout, y, cb_full, cr_full); });
+                    rec_color.bytes += y.size() + cb_full.size() + cr_full.size();
+                    timed(rec_sub, [&] { cpu::subsample_420(cb_full, cr_full, layout, cb, cr); });
+                    rec_sub.bytes += cb.size() + cr.size();
+                } else {
+                    timed(rec_pad, [&] { cpu::pad_yuv420(frame.data.data(), layout, y, cb, cr); });
+                    rec_pad.bytes += y.size() + cb.size() + cr.size();
+                }
 
-        timed(rec_quant, [&] { cpu::quantize(blocks, layout, tables, coef); });
-        rec_quant.bytes += coef.size() * sizeof(int16_t);
+                timed(rec_split, [&] { cpu::split_blocks(y, cb, cr, layout, blocks); });
+                rec_split.bytes += blocks.size() * sizeof(float);
 
-        timed(rec_zigzag, [&] { cpu::zigzag(coef, layout.blocks); });
-        rec_zigzag.bytes += coef.size() * sizeof(int16_t);
+                timed(rec_dct, [&] { cpu::dct_blocks(blocks, layout.blocks); });
+                rec_dct.bytes += blocks.size() * sizeof(float);
 
-        timed(rec_dpcm, [&] { cpu::dpcm_dc(coef, layout, restart); });
-        rec_dpcm.bytes += coef.size() * sizeof(int16_t);
+                timed(rec_quant, [&] { cpu::quantize(blocks, layout, tables, coef); });
+                rec_quant.bytes += coef.size() * sizeof(int16_t);
 
-        timed(rec_rle, [&] { cpu::rle(coef, layout.blocks, symbols, counts); });
-        uint64_t used = 0;
-        for (uint8_t c : counts) used += c;
-        rec_rle.bytes += used * sizeof(RleSymbol);
+                timed(rec_zigzag, [&] { cpu::zigzag(coef, layout.blocks); });
+                rec_zigzag.bytes += coef.size() * sizeof(int16_t);
 
-        timed(rec_head, [&] {
-            jpeg.clear();
-            write_headers(jpeg, layout, tables, restart);
-        });
-        const size_t head_size = jpeg.size();
-        rec_head.bytes += head_size;
+                timed(rec_dpcm, [&] { cpu::dpcm_dc(coef, layout, restart); });
+                rec_dpcm.bytes += coef.size() * sizeof(int16_t);
+            }
 
-        timed(rec_huff, [&] {
-            encode_scan(jpeg, symbols, counts, layout, restart);
-            write_eoi(jpeg);
-        });
-        rec_huff.bytes += jpeg.size() - head_size;
+            timed(rec_rle, [&] { cpu::rle(coef, layout.blocks, symbols, counts); });
+            uint64_t used = 0;
+            for (uint8_t c : counts) used += c;
+            rec_rle.bytes += used * sizeof(RleSymbol);
 
-        timed(rec_write, [&] {
-            output.write(reinterpret_cast<const char*>(jpeg.data()), static_cast<std::streamsize>(jpeg.size()));
-        });
-        rec_write.bytes += jpeg.size();
+            timed(rec_head, [&] {
+                jpeg.clear();
+                write_headers(jpeg, layout, tables, restart);
+            });
+            const size_t head_size = jpeg.size();
+            rec_head.bytes += head_size;
 
-        frames++;
+            timed(rec_huff, [&] {
+                encode_scan(jpeg, symbols, counts, layout, restart);
+                write_eoi(jpeg);
+            });
+            rec_huff.bytes += jpeg.size() - head_size;
+
+            timed(rec_write, [&] {
+                output.write(reinterpret_cast<const char*>(jpeg.data()), static_cast<std::streamsize>(jpeg.size()));
+            });
+            rec_write.bytes += jpeg.size();
+
+            frames++;
+        }
+    } catch (const std::exception& e) {
+        std::cerr << "blad: " << e.what() << "\n";
+        return 1;
     }
     output.close();
     if (frames == 0) {
@@ -159,6 +205,7 @@ int main(int argc, char** argv) {
 
     std::vector<StageRecord> records;
     records.push_back(rec_read);
+    if (cuda) records.push_back(rec_h2d);
     if (rgb) {
         records.push_back(rec_color);
         records.push_back(rec_sub);
@@ -170,6 +217,7 @@ int main(int argc, char** argv) {
     records.push_back(rec_quant);
     records.push_back(rec_zigzag);
     records.push_back(rec_dpcm);
+    if (cuda) records.push_back(rec_d2h);
     records.push_back(rec_rle);
     records.push_back(rec_head);
     records.push_back(rec_huff);
