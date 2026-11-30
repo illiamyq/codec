@@ -8,6 +8,7 @@ set(CMAKE_CUDA_STANDARD_REQUIRED ON)
 set(CMAKE_CUDA_ARCHITECTURES 86)
 
 find_package(OpenMP REQUIRED)
+find_package(CUDAToolkit REQUIRED)
 
 add_executable(hello_cpu src/hello_cpu.cpp)
 
@@ -23,9 +24,11 @@ add_library(codec_core STATIC
     src/tables.cpp
     src/stages_cpu.cpp
     src/huffman.cpp
-    src/jpeg_writer.cpp)
+    src/jpeg_writer.cpp
+    src/gpu_stages.cu)
 target_include_directories(codec_core PUBLIC src)
-target_link_libraries(codec_core PUBLIC OpenMP::OpenMP_CXX)
+target_compile_options(codec_core PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--fmad=false>)
+target_link_libraries(codec_core PUBLIC OpenMP::OpenMP_CXX CUDA::cudart_static)
 
 add_executable(mycodec src/main.cpp)
 target_link_libraries(mycodec PRIVATE codec_core)
@@ -35,3 +38,6 @@ target_link_libraries(test_stages PRIVATE codec_core)
 
 add_executable(test_stream tests/test_stream.cpp)
 target_link_libraries(test_stream PRIVATE codec_core)
+
+add_executable(test_gpu tests/test_gpu.cpp)
+target_link_libraries(test_gpu PRIVATE codec_core)
