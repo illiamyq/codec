@@ -154,6 +154,56 @@ void run_case(const Case& c) {
     check_exact(c.name, "po DPCM", gcoef, coef);
 }
 
+std::vector<int16_t> cpu_final(const Layout& layout, bool rgb, const std::vector<uint8_t>& frame,
+                               const QuantTables& tables, int restart) {
+    std::vector<uint8_t> y, cb, cr, cb_full, cr_full;
+    std::vector<float> blocks;
+    std::vector<int16_t> coef;
+    if (rgb) {
+        cpu::rgb_to_ycbcr(frame.data(), layout, y, cb_full, cr_full);
+        cpu::subsample_420(cb_full, cr_full, layout, cb, cr);
+    } else {
+        cpu::pad_yuv420(frame.data(), layout, y, cb, cr);
+    }
+    cpu::split_blocks(y, cb, cr, layout, blocks);
+    cpu::dct_blocks(blocks, layout.blocks);
+    cpu::quantize(blocks, layout, tables, coef);
+    cpu::zigzag(coef, layout.blocks);
+    cpu::dpcm_dc(coef, layout, restart);
+    return coef;
+}
+
+void run_async_case(const Case& c) {
+    const Layout layout = make_layout(c.width, c.height);
+    const int restart = c.restart < 0 ? layout.mcu_cols : c.restart;
+    const QuantTables tables = make_quant_tables(75);
+    set_threads(1);
+    const int slots = 3;
+    const int total = 8;
+    std::vector<std::vector<uint8_t>> frames;
+    std::vector<std::vector<int16_t>> want;
+    for (int i = 0; i < total; i++) {
+        frames.push_back(make_frame(layout, c.rgb, 100u + static_cast<uint32_t>(i)));
+        want.push_back(cpu_final(layout, c.rgb, frames.back(), tables, restart));
+    }
+    GpuPipeline gpu(layout, c.rgb, frames[0].size(), tables, restart, slots);
+    auto consume = [&](int index) {
+        const int slot = index % slots;
+        gpu.wait(slot);
+        const int16_t* p = gpu.coefficients(slot);
+        const std::vector<int16_t> got(p, p + static_cast<size_t>(layout.blocks) * 64);
+        char label[64];
+        std::snprintf(label, sizeof(label), "potok asynchroniczny, klatka %d", index);
+        check_exact(c.name, label, got, want[static_cast<size_t>(index)]);
+    };
+    for (int f = 0; f < total; f++) {
+        if (f >= slots) consume(f - slots);
+        const int slot = f % slots;
+        std::copy(frames[static_cast<size_t>(f)].begin(), frames[static_cast<size_t>(f)].end(), gpu.input(slot));
+        gpu.submit(slot);
+    }
+    for (int f = total - slots; f < total; f++) consume(f);
+}
 }
 
 int main() {
@@ -167,6 +217,7 @@ int main() {
     for (const Case& c : cases) {
         try {
             run_case(c);
+            run_async_case(c);
         } catch (const std::exception& e) {
             std::printf("BLAD: %s: wyjatek: %s\n", c.name, e.what());
             failures++;
