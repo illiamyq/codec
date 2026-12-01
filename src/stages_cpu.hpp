@@ -36,4 +36,7 @@ void dpcm_dc(std::vector<int16_t>& coef, const Layout& layout, int restart);
 void rle(const std::vector<int16_t>& coef, int nblocks,
          std::vector<RleSymbol>& symbols, std::vector<uint8_t>& counts);
 
+void rle(const int16_t* coef, int nblocks,
+         std::vector<RleSymbol>& symbols, std::vector<uint8_t>& counts);
+
 }

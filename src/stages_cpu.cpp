@@ -221,14 +221,14 @@ void dpcm_dc(std::vector<int16_t>& coef, const Layout& layout, int restart) {
 }
 
 // walace 7.1 z uzupelnieniem eob i 64 miejsca na blok (tyle symboli moze byc maksymalnie), bez zerowania: za counts[b] nic nie jest czytane
-void rle(const std::vector<int16_t>& coef, int nblocks,
+void rle(const int16_t* coef, int nblocks,
          std::vector<RleSymbol>& symbols, std::vector<uint8_t>& counts) {
     symbols.resize(static_cast<size_t>(nblocks) * 64);
     counts.resize(static_cast<size_t>(nblocks));
     // czas bloku zalezy od danych, wiec dynamiczny podzial iteracji (po 64 bloki)
 #pragma omp parallel for schedule(dynamic, 64) num_threads(g_threads) if (g_threads > 1)
     for (int b = 0; b < nblocks; b++) {
-        const int16_t* blk = coef.data() + static_cast<size_t>(b) * 64;
+        const int16_t* blk = coef + static_cast<size_t>(b) * 64;
         RleSymbol* out = symbols.data() + static_cast<size_t>(b) * 64;
         int n = 0;
         const int dc = blk[0];
@@ -263,4 +263,9 @@ void rle(const std::vector<int16_t>& coef, int nblocks,
     }
 }
 
+void rle(const std::vector<int16_t>& coef, int nblocks,
+         std::vector<RleSymbol>& symbols, std::vector<uint8_t>& counts) {
+    rle(coef.data(), nblocks, symbols, counts);
 }
+}
+

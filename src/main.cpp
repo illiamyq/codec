@@ -1,3 +1,5 @@
+#include <cstring>
+#include <deque>
 #include <exception>
 #include <fstream>
 #include <iostream>
@@ -70,6 +72,25 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    const size_t frame_bytes = reader.frame_bytes();
+    std::vector<std::vector<uint8_t>> store;
+    size_t store_pos = 0;
+    if (opts.preload) {
+        while (true) {
+            std::vector<uint8_t> f(frame_bytes);
+            if (!reader.next_into(f.data())) break;
+            store.push_back(std::move(f));
+        }
+    }
+    auto fetch = [&](uint8_t* dst) -> bool {
+        if (opts.preload) {
+            if (store_pos >= store.size()) return false;
+            std::memcpy(dst, store[store_pos++].data(), frame_bytes);
+            return true;
+        }
+        return reader.next_into(dst);
+    };
+
     const uint64_t plane_px = static_cast<uint64_t>(layout.pw) * layout.ph;
     const uint64_t chroma_px = static_cast<uint64_t>(layout.cw) * layout.ch;
     const uint64_t block_elems = static_cast<uint64_t>(layout.blocks) * 64;
@@ -93,8 +114,8 @@ int main(int argc, char** argv) {
     StageRecord rec_head = make_record("naglowki_jpeg", info, "cpu", 1);
     StageRecord rec_huff = make_record("huffman", info, cpu_device, threads);
     StageRecord rec_write = make_record("zapis", info, "cpu", 1);
+    StageRecord rec_total = make_record("calosc", info, device, threads);
 
-    Frame frame;
     std::vector<uint8_t> y, cb, cr, cb_full, cr_full;
     std::vector<float> blocks;
     std::vector<int16_t> coef;
@@ -103,45 +124,104 @@ int main(int argc, char** argv) {
     std::vector<uint8_t> jpeg;
     int frames = 0;
 
+    auto finish_frame = [&](const int16_t* coef_ptr) {
+        timed(rec_rle, [&] { cpu::rle(coef_ptr, layout.blocks, symbols, counts); });
+        uint64_t used = 0;
+        for (uint8_t c : counts) used += c;
+        rec_rle.bytes += used * sizeof(RleSymbol);
+
+        timed(rec_head, [&] {
+            jpeg.clear();
+            write_headers(jpeg, layout, tables, restart);
+        });
+        const size_t head_size = jpeg.size();
+        rec_head.bytes += head_size;
+
+        timed(rec_huff, [&] {
+            encode_scan(jpeg, symbols, counts, layout, restart);
+            write_eoi(jpeg);
+        });
+        rec_huff.bytes += jpeg.size() - head_size;
+
+        timed(rec_write, [&] {
+            output.write(reinterpret_cast<const char*>(jpeg.data()), static_cast<std::streamsize>(jpeg.size()));
+        });
+        rec_write.bytes += jpeg.size();
+        frames++;
+    };
+
+    auto add_gpu = [&](const GpuTimes& t) {
+        rec_h2d.time_ms += t.h2d;
+        rec_h2d.bytes += frame_bytes;
+        if (rgb) {
+            rec_color.time_ms += t.color;
+            rec_color.bytes += 3 * plane_px;
+            rec_sub.time_ms += t.subsample;
+            rec_sub.bytes += 2 * chroma_px;
+        } else {
+            rec_pad.time_ms += t.pad;
+            rec_pad.bytes += plane_px + 2 * chroma_px;
+        }
+        rec_split.time_ms += t.split;
+        rec_split.bytes += block_elems * sizeof(float);
+        rec_dct.time_ms += t.dct;
+        rec_dct.bytes += block_elems * sizeof(float);
+        rec_quant.time_ms += t.quant;
+        rec_quant.bytes += block_elems * sizeof(int16_t);
+        rec_zigzag.time_ms += t.zigzag;
+        rec_zigzag.bytes += block_elems * sizeof(int16_t);
+        rec_dpcm.time_ms += t.dpcm;
+        rec_dpcm.bytes += block_elems * sizeof(int16_t);
+        rec_d2h.time_ms += t.d2h;
+        rec_d2h.bytes += block_elems * sizeof(int16_t);
+    };
+
     try {
         std::unique_ptr<GpuPipeline> gpu;
         if (cuda) {
-            gpu = std::make_unique<GpuPipeline>(layout, rgb, reader.frame_bytes(), tables, restart);
+            gpu = std::make_unique<GpuPipeline>(layout, rgb, frame_bytes, tables, restart, opts.slots);
         }
 
-        while (true) {
-            Timer read_timer;
-            const bool ok = reader.next(frame);
-            const double read_elapsed = read_timer.elapsed_ms();
-            if (!ok) break;
-            rec_read.time_ms += read_elapsed;
-            rec_read.bytes += frame.data.size();
-
-            if (cuda) {
-                rec_h2d.time_ms += gpu->upload(frame.data.data(), frame.data.size());
-                rec_h2d.bytes += frame.data.size();
-                if (rgb) {
-                    rec_color.time_ms += gpu->color();
-                    rec_color.bytes += 3 * plane_px;
-                    rec_sub.time_ms += gpu->subsample();
-                    rec_sub.bytes += 2 * chroma_px;
-                } else {
-                    rec_pad.time_ms += gpu->pad();
-                    rec_pad.bytes += plane_px + 2 * chroma_px;
+        Timer total_timer;
+        if (cuda) {
+            std::deque<int> inflight;
+            int next_slot = 0;
+            bool eof = false;
+            while (true) {
+                if (!eof && static_cast<int>(inflight.size()) < opts.slots) {
+                    const int slot = next_slot;
+                    Timer read_timer;
+                    const bool ok = fetch(gpu->input(slot));
+                    const double read_elapsed = read_timer.elapsed_ms();
+                    if (!ok) {
+                        eof = true;
+                        continue;
+                    }
+                    rec_read.time_ms += read_elapsed;
+                    rec_read.bytes += frame_bytes;
+                    gpu->submit(slot);
+                    inflight.push_back(slot);
+                    next_slot = (slot + 1) % opts.slots;
+                    continue;
                 }
-                rec_split.time_ms += gpu->split_blocks();
-                rec_split.bytes += block_elems * sizeof(float);
-                rec_dct.time_ms += gpu->dct();
-                rec_dct.bytes += block_elems * sizeof(float);
-                rec_quant.time_ms += gpu->quantize();
-                rec_quant.bytes += block_elems * sizeof(int16_t);
-                rec_zigzag.time_ms += gpu->zigzag();
-                rec_zigzag.bytes += block_elems * sizeof(int16_t);
-                rec_dpcm.time_ms += gpu->dpcm();
-                rec_dpcm.bytes += block_elems * sizeof(int16_t);
-                rec_d2h.time_ms += gpu->download_coef(coef);
-                rec_d2h.bytes += block_elems * sizeof(int16_t);
-            } else {
+                if (inflight.empty()) break;
+                const int slot = inflight.front();
+                inflight.pop_front();
+                gpu->wait(slot);
+                add_gpu(gpu->times(slot));
+                finish_frame(gpu->coefficients(slot));
+            }
+        } else {
+            Frame frame;
+            frame.data.resize(frame_bytes);
+            while (true) {
+                Timer read_timer;
+                const bool ok = fetch(frame.data.data());
+                const double read_elapsed = read_timer.elapsed_ms();
+                if (!ok) break;
+                rec_read.time_ms += read_elapsed;
+                rec_read.bytes += frame_bytes;
+
                 if (rgb) {
                     timed(rec_color, [&] { cpu::rgb_to_ycbcr(frame.data.data(), layout, y, cb_full, cr_full); });
                     rec_color.bytes += y.size() + cb_full.size() + cr_full.size();
@@ -166,33 +246,11 @@ int main(int argc, char** argv) {
 
                 timed(rec_dpcm, [&] { cpu::dpcm_dc(coef, layout, restart); });
                 rec_dpcm.bytes += coef.size() * sizeof(int16_t);
+
+                finish_frame(coef.data());
             }
-
-            timed(rec_rle, [&] { cpu::rle(coef, layout.blocks, symbols, counts); });
-            uint64_t used = 0;
-            for (uint8_t c : counts) used += c;
-            rec_rle.bytes += used * sizeof(RleSymbol);
-
-            timed(rec_head, [&] {
-                jpeg.clear();
-                write_headers(jpeg, layout, tables, restart);
-            });
-            const size_t head_size = jpeg.size();
-            rec_head.bytes += head_size;
-
-            timed(rec_huff, [&] {
-                encode_scan(jpeg, symbols, counts, layout, restart);
-                write_eoi(jpeg);
-            });
-            rec_huff.bytes += jpeg.size() - head_size;
-
-            timed(rec_write, [&] {
-                output.write(reinterpret_cast<const char*>(jpeg.data()), static_cast<std::streamsize>(jpeg.size()));
-            });
-            rec_write.bytes += jpeg.size();
-
-            frames++;
         }
+        rec_total.time_ms = total_timer.elapsed_ms();
     } catch (const std::exception& e) {
         std::cerr << "blad: " << e.what() << "\n";
         return 1;
@@ -202,6 +260,7 @@ int main(int argc, char** argv) {
         std::cerr << "brak klatek w pliku wejsciowym\n";
         return 1;
     }
+    rec_total.bytes = rec_write.bytes;
 
     std::vector<StageRecord> records;
     records.push_back(rec_read);
@@ -222,6 +281,7 @@ int main(int argc, char** argv) {
     records.push_back(rec_head);
     records.push_back(rec_huff);
     records.push_back(rec_write);
+    records.push_back(rec_total);
     for (StageRecord& r : records) r.frames = frames;
 
     const std::string json = to_json(records);

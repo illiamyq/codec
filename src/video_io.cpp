@@ -94,13 +94,17 @@ bool VideoReader::parse_y4m_header(std::string& error) {
     return true;
 }
 
-bool VideoReader::next(Frame& frame) {
+bool VideoReader::next_into(uint8_t* dst) {
     if (y4m_) {
         std::string line;
         if (!std::getline(file_, line)) return false;
         if (line.rfind("FRAME", 0) != 0) return false;
     }
-    frame.data.resize(frame_bytes_);
-    file_.read(reinterpret_cast<char*>(frame.data.data()), static_cast<std::streamsize>(frame_bytes_));
+    file_.read(reinterpret_cast<char*>(dst), static_cast<std::streamsize>(frame_bytes_));
     return static_cast<size_t>(file_.gcount()) == frame_bytes_;
+}
+
+bool VideoReader::next(Frame& frame) {
+    frame.data.resize(frame_bytes_);
+    return next_into(frame.data.data());
 }

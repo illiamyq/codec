@@ -23,6 +23,7 @@ class VideoReader {
 public:
     bool open(const std::string& path, int width, int height, int fps, std::string& error);
     bool next(Frame& frame);
+    bool next_into(uint8_t* dst);
     const VideoInfo& info() const { return info_; }
     size_t frame_bytes() const { return frame_bytes_; }
 
