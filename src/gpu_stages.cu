@@ -175,27 +175,34 @@ __global__ void k_split_blocks(const uint8_t* y, const uint8_t* cb, const uint8_
     blocks[e] = static_cast<float>(plane[static_cast<size_t>(y0 + r) * stride + x0 + c]) - 128.0f;
 }
 
-__global__ void k_dct(float* blocks, int nblocks) {
-    const int b = blockIdx.x * blockDim.x + threadIdx.x;
-    if (b >= nblocks) return;
-    float tmp[64];
-    float* x = blocks + static_cast<size_t>(b) * 64;
-    for (int u = 0; u < 8; u++) {
-        for (int j = 0; j < 8; j++) {
-            float s = 0.0f;
-            for (int k = 0; k < 8; k++) s += d_dct[u * 8 + k] * x[k * 8 + j];
-            tmp[u * 8 + j] = s;
-        }
-    }
-    for (int u = 0; u < 8; u++) {
-        for (int v = 0; v < 8; v++) {
-            float s = 0.0f;
-            for (int k = 0; k < 8; k++) s += tmp[u * 8 + k] * d_dct[v * 8 + k];
-            x[u * 8 + v] = s;
-        }
-    }
-}
+constexpr int kDctBlocksPerCta = 4;
 
+__global__ void k_dct_shared(float* blocks, int nblocks) {
+    __shared__ float s_c[8 * 9];
+    __shared__ float s_x[kDctBlocksPerCta][64];
+    __shared__ float s_t[kDctBlocksPerCta][64];
+
+    const int t = threadIdx.x;
+    const int b = t >> 6;
+    const int e = t & 63;
+    const int u = e >> 3;
+    const int w = e & 7;
+    const size_t total = static_cast<size_t>(nblocks) * 64;
+    const size_t idx = static_cast<size_t>(blockIdx.x) * kDctBlocksPerCta * 64 + t;
+
+    if (t < 64) s_c[(t >> 3) * 9 + (t & 7)] = d_dct[t];
+    s_x[b][e] = idx < total ? blocks[idx] : 0.0f;
+    __syncthreads();
+
+    float s = 0.0f;
+    for (int k = 0; k < 8; k++) s += s_c[u * 9 + k] * s_x[b][k * 8 + w];
+    s_t[b][e] = s;
+    __syncthreads();
+
+    float r = 0.0f;
+    for (int k = 0; k < 8; k++) r += s_t[b][u * 8 + k] * s_c[w * 9 + k];
+    if (idx < total) blocks[idx] = r;
+}
 __global__ void k_quantize(const float* blocks, size_t total, int16_t* coef) {
     const size_t e = static_cast<size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
     if (e >= total) return;
@@ -259,7 +266,8 @@ static void launch_split(const Layout& l, const Slot& s, cudaStream_t st) {
 }
 
 static void launch_dct(const Layout& l, const Slot& s, cudaStream_t st) {
-    k_dct<<<grid_1d(static_cast<size_t>(l.blocks)), kBlock1d, 0, st>>>(s.d_blocks, l.blocks);
+    const int grid = (l.blocks + kDctBlocksPerCta - 1) / kDctBlocksPerCta;
+    k_dct_shared<<<grid, kDctBlocksPerCta * 64, 0, st>>>(s.d_blocks, l.blocks);
 }
 
 static void launch_quant(const Layout& l, const Slot& s, cudaStream_t st) {
