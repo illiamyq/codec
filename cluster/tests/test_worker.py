@@ -1,0 +1,277 @@
+import asyncio
+import io
+import json
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import fakeredis.aioredis
+import httpx
+import pytest
+from pydantic import ValidationError
+from redis.exceptions import ConnectionError as RedisConnectionError
+
+from mycodec_cluster.app import (
+    JOB_PREFIX,
+    PENDING_STREAM,
+    WORKER_PREFIX,
+    WORKERS_SET,
+    JobRequest,
+    _dispatch_loop,
+    app,
+    create_app,
+)
+from mycodec_cluster.profile_transfer import run_profile
+from mycodec_cluster.worker import (
+    _codec_args,
+    _download_input,
+    _execute_job,
+    _heartbeat,
+    _prepare_input,
+)
+
+
+def test_codec_job_requires_path_and_dimensions() -> None:
+    with pytest.raises(ValidationError):
+        JobRequest(kind="codec", work_units=10)
+
+
+def test_codec_arguments_preserve_paths_with_spaces(tmp_path: Path) -> None:
+    input_path = tmp_path / "input clip.y4m"
+    input_path.write_bytes(b"")
+    output_path = tmp_path / "output clip.mjpeg"
+    timing_path = tmp_path / "timings.json"
+    request = JobRequest(
+        kind="codec",
+        work_units=10,
+        input_path=str(input_path),
+        width=70,
+        height=50,
+        device="omp",
+        threads=3,
+        restart=2,
+    )
+
+    args = _codec_args(
+        request,
+        "mycodec.exe",
+        input_path,
+        output_path,
+        timing_path,
+    )
+
+    assert args[-2:] == [str(input_path), str(output_path)]
+    assert args[args.index("--threads") + 1] == "3"
+    assert args[args.index("--restart") + 1] == "2"
+    assert app.openapi()["paths"].keys() >= {
+        "/health",
+        "/jobs",
+        "/jobs/{job_id}",
+        "/workers",
+    }
+
+
+def test_http_download_writes_the_received_bytes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "mycodec_cluster.worker.urlopen",
+        lambda uri, timeout: io.BytesIO(b"frame data"),
+    )
+
+    downloaded = _download_input("http://example.test/frame.y4m", tmp_path / "input.y4m")
+
+    assert downloaded.read_bytes() == b"frame data"
+
+
+def test_heartbeat_re_registers_after_redis_data_loss(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def scenario() -> None:
+        redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
+        monkeypatch.setattr("mycodec_cluster.worker.HEARTBEAT_SECONDS", 0.01)
+        heartbeat = asyncio.create_task(
+            _heartbeat(redis, "worker-restart", 2.0, ["simulation"])
+        )
+        try:
+            for _ in range(100):
+                if await redis.sismember(WORKERS_SET, "worker-restart"):
+                    break
+                await asyncio.sleep(0.005)
+            assert await redis.sismember(WORKERS_SET, "worker-restart")
+
+            await redis.flushall()
+            for _ in range(100):
+                if await redis.sismember(WORKERS_SET, "worker-restart"):
+                    break
+                await asyncio.sleep(0.005)
+
+            assert await redis.sismember(WORKERS_SET, "worker-restart")
+            metadata = await redis.hgetall(f"{WORKER_PREFIX}worker-restart")
+            assert metadata["speed"] == "2.0"
+        finally:
+            heartbeat.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await heartbeat
+            await redis.aclose()
+
+    asyncio.run(scenario())
+
+
+def test_http_y4m_keeps_extension_for_video_reader(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "mycodec_cluster.worker.urlopen",
+        lambda uri, timeout: io.BytesIO(b"YUV4MPEG2"),
+    )
+
+    local_path, transfer_seconds = asyncio.run(
+        _prepare_input("https://example.test/clip.y4m?token=local", tmp_path)
+    )
+
+    assert local_path.suffix == ".y4m"
+    assert local_path.read_bytes() == b"YUV4MPEG2"
+    assert transfer_seconds is not None
+
+
+def test_transfer_profile_checks_shared_and_http_contents(tmp_path: Path) -> None:
+    payload = b"same input over both paths" * 100
+    shared_path = tmp_path / "input.bin"
+    shared_path.write_bytes(payload)
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        url = f"http://127.0.0.1:{server.server_port}/input.bin"
+        rows = run_profile(shared_path, url, 1, tmp_path / "transfer.csv")
+    finally:
+        server.shutdown()
+        thread.join()
+        server.server_close()
+
+    assert [row["source_type"] for row in rows] == ["shared_fs", "http"]
+    assert all(row["bytes"] == len(payload) for row in rows)
+
+
+def test_dispatcher_retries_after_transient_redis_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def scenario() -> None:
+        redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
+        original_xread = redis.xread
+        xread_failures = 0
+        retry_observed = asyncio.Event()
+
+        async def fail_first_xread(*args: object, **kwargs: object) -> object:
+            nonlocal xread_failures
+            if xread_failures == 0:
+                xread_failures += 1
+                raise RedisConnectionError("simulated transient disconnect")
+            retry_observed.set()
+            return await original_xread(*args, **kwargs)
+
+        monkeypatch.setattr(redis, "xread", fail_first_xread)
+        await redis.sadd(WORKERS_SET, "worker-test")
+        await redis.hset(
+            f"{WORKER_PREFIX}worker-test",
+            mapping={
+                "last_seen": time.time(),
+                "speed": 1000,
+                "assigned_work": 0,
+                "capabilities": json.dumps(["simulation"]),
+            },
+        )
+        await redis.hset(
+            f"{JOB_PREFIX}job-retry",
+            mapping={
+                "request": JobRequest(kind="simulation", work_units=0.01).model_dump_json(),
+                "status": "queued",
+                "work_units": 0.01,
+            },
+        )
+        await redis.xadd(PENDING_STREAM, {"job_id": "job-retry"})
+        dispatcher = asyncio.create_task(_dispatch_loop(redis, "mct"))
+        try:
+            await asyncio.wait_for(retry_observed.wait(), timeout=3)
+            for _ in range(100):
+                job = await redis.hgetall(f"{JOB_PREFIX}job-retry")
+                if job.get("status") == "assigned":
+                    break
+                await asyncio.sleep(0.01)
+            assert job["status"] == "assigned"
+            assert job["worker_id"] == "worker-test"
+            assert xread_failures == 1
+        finally:
+            dispatcher.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await dispatcher
+            await redis.aclose()
+
+    asyncio.run(scenario())
+
+
+def test_job_flows_from_api_through_scheduler_to_worker() -> None:
+    async def scenario() -> None:
+        redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
+        test_app = create_app(redis)
+        async with test_app.router.lifespan_context(test_app):
+            await redis.sadd(WORKERS_SET, "worker-test")
+            await redis.hset(
+                f"{WORKER_PREFIX}worker-test",
+                mapping={
+                    "last_seen": time.time(),
+                    "speed": 1000,
+                    "assigned_work": 0,
+                    "capabilities": json.dumps(["simulation"]),
+                },
+            )
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=test_app),
+                base_url="http://test",
+            ) as client:
+                response = await client.post(
+                    "/jobs",
+                    json={"kind": "simulation", "work_units": 0.01},
+                )
+                assert response.status_code == 202
+                job_id = response.json()["job_id"]
+
+                for _ in range(100):
+                    job = await redis.hgetall(f"{JOB_PREFIX}{job_id}")
+                    if job.get("status") == "assigned":
+                        break
+                    await asyncio.sleep(0.01)
+                assert job["status"] == "assigned"
+                assert job["worker_id"] == "worker-test"
+
+                await _execute_job(
+                    redis=redis,
+                    worker_id="worker-test",
+                    job_id=job_id,
+                    speed=1000,
+                    output_dir=Path("worker-output"),
+                    codec_path=None,
+                    timeout_seconds=1,
+                )
+                result = await client.get(f"/jobs/{job_id}")
+
+        assert result.status_code == 200
+        assert result.json()["status"] == "completed"
+        assert json.loads(result.json()["result"])["execution"] == "simulated"
+
+    asyncio.run(scenario())
