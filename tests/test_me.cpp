@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <random>
@@ -47,6 +49,31 @@ bool minimal_sad(const me::Plane& ref, const me::Plane& curr, int radius, const 
 
 }
 
+bool recovers_shift(int sx, int sy) {
+    const int w = 96;
+    const int h = 80;
+    const me::Plane ref = noise(w, h, 3);
+    me::Plane curr = ref;
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            const int rx = std::min(w - 1, std::max(0, x + sx));
+            const int ry = std::min(h - 1, std::max(0, y + sy));
+            curr.data[static_cast<size_t>(y) * w + x] = ref.data[static_cast<size_t>(ry) * w + rx];
+        }
+    }
+    std::vector<me::MotionVector> mv;
+    me::full_search(ref, curr, 8, mv);
+    int tested = 0;
+    for (size_t i = 0; i < mv.size(); i++) {
+        const int bx = static_cast<int>(i % (w / 16)) * 16;
+        const int by = static_cast<int>(i / (w / 16)) * 16;
+        if (bx + sx < 0 || bx + sx > w - 16 || by + sy < 0 || by + sy > h - 16) continue;
+        if (mv[i].dx != sx || mv[i].dy != sy || mv[i].sad != 0) return false;
+        tested++;
+    }
+    return tested > 0;
+}
+
 int main() {
     std::vector<me::MotionVector> mv;
     me::Plane pred;
@@ -85,6 +112,18 @@ int main() {
     for (int16_t v : res) sum_res += static_cast<uint64_t>(std::abs(v));
     for (const auto& v : mv) sum_sad += v.sad;
     check(sum_res == sum_sad, "suma |residuum| rowna sumie SAD");
+
+    bool shifts = true;
+    const int cases[][2] = {{0, 0}, {3, -2}, {-5, 0}, {0, 7}, {-8, 8}, {8, 8}, {-8, -8}};
+    for (const auto& s : cases) shifts = shifts && recovers_shift(s[0], s[1]);
+    check(shifts, "znane przesuniecie (dx,dy) daje dokladny wektor i SAD=0");
+
+    const me::Plane low{32, 16, std::vector<uint8_t>(512, 10)};
+    const me::Plane high{32, 16, std::vector<uint8_t>(512, 11)};
+    const uint64_t same = me::sse_region(low.data.data(), 32, low.data.data(), 32, 32, 16);
+    const uint64_t one = me::sse_region(low.data.data(), 32, high.data.data(), 32, 32, 16);
+    check(std::isinf(me::psnr_from_sse(same, 512)), "PSNR identycznych klatek to inf");
+    check(one == 512 && std::abs(me::psnr_from_sse(one, 512) - 48.1308036) < 1e-6, "PSNR dla roznicy 1 to 48.1308 dB");
 
     return failures;
 }

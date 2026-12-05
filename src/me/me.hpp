@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <ostream>
 #include <string>
 #include <vector>
 
@@ -57,6 +58,13 @@ uint32_t sad_block(const uint8_t* a, const uint8_t* b, int stride);
 uint64_t full_search(const Plane& ref, const Plane& curr, int radius, std::vector<MotionVector>& mv);
 void compensate(const Plane& ref, const std::vector<MotionVector>& mv, Plane& pred);
 void residual(const Plane& curr, const Plane& pred, std::vector<int16_t>& res);
+
+uint64_t sse_region(const uint8_t* a, int stride_a, const uint8_t* b, int stride_b, int width, int height);
+double psnr_from_sse(uint64_t sse, uint64_t pixels);
+
+void residual_to_luma(const std::vector<int16_t>& res, int width, int height, Plane& out);
+void write_y4m_header(std::ostream& out, int width, int height, int fps_num, int fps_den);
+void write_y4m_luma(std::ostream& out, const Plane& plane, int width, int height);
 
 }
 

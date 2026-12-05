@@ -11,6 +11,8 @@ struct MeOptions {
     std::string algo = "fs";
     std::string device = "cpu";
     std::string json_path;
+    std::string pred_path;
+    std::string res_path;
     std::string ref;
     std::string curr;
     std::string output;
@@ -18,7 +20,7 @@ struct MeOptions {
 };
 
 const char* kUsage =
-    "uzycie: mycodec me [--algo fs|ds] [--radius N] [--device cpu|omp|cuda] [--json plik] ref.y4m curr.y4m out_mv.bin\n";
+    "uzycie: mycodec me [--algo fs|ds] [--radius N] [--device cpu|omp|cuda] [--json plik] [--pred plik.y4m] [--res plik.y4m] ref.y4m curr.y4m out_mv.bin\n";
 
 bool parse(int argc, char** argv, MeOptions& o, std::string& error) {
     std::vector<std::string> positional;
@@ -28,7 +30,8 @@ bool parse(int argc, char** argv, MeOptions& o, std::string& error) {
             positional.push_back(arg);
             continue;
         }
-        if (arg != "--algo" && arg != "--radius" && arg != "--device" && arg != "--json") {
+        if (arg != "--algo" && arg != "--radius" && arg != "--device" && arg != "--json" &&
+            arg != "--pred" && arg != "--res") {
             error = "nieznana opcja: " + arg;
             return false;
         }
@@ -43,6 +46,10 @@ bool parse(int argc, char** argv, MeOptions& o, std::string& error) {
             o.device = value;
         } else if (arg == "--json") {
             o.json_path = value;
+        } else if (arg == "--pred") {
+            o.pred_path = value;
+        } else if (arg == "--res") {
+            o.res_path = value;
         } else {
             char* end = nullptr;
             const long r = std::strtol(value.c_str(), &end, 10);
@@ -103,14 +110,34 @@ int run_me(int argc, char** argv) {
     me::Stat search{"full_search"};
     me::Stat comp{"kompensacja"};
     me::Stat resid{"residuum"};
+    me::Stat quality{"psnr"};
+    me::Stat baseline{"psnr_bez_me"};
+    me::Stat preview{"zapis_podgladu"};
     me::Stat write{"zapis_mv"};
     me::Stat total{"calosc"};
+
+    const VideoInfo& info_in = curr_reader.info();
+    std::ofstream pred_out;
+    std::ofstream res_out;
+    if (!o.pred_path.empty()) {
+        pred_out.open(o.pred_path, std::ios::binary);
+        if (!pred_out) return fail("nie mozna utworzyc pliku: " + o.pred_path);
+        me::write_y4m_header(pred_out, width, height, info_in.fps_num, info_in.fps_den);
+    }
+    if (!o.res_path.empty()) {
+        res_out.open(o.res_path, std::ios::binary);
+        if (!res_out) return fail("nie mozna utworzyc pliku: " + o.res_path);
+        me::write_y4m_header(res_out, width, height, info_in.fps_num, info_in.fps_den);
+    }
 
     Frame ref_frame;
     Frame curr_frame;
     me::Plane ref;
     me::Plane curr;
     me::Plane pred;
+    me::Plane res_view;
+    uint64_t sse_pred = 0;
+    uint64_t sse_zero = 0;
     std::vector<int16_t> res;
     std::vector<me::MotionVector> mv;
     int frames = 0;
@@ -140,6 +167,24 @@ int run_me(int argc, char** argv) {
         me::residual(curr, pred, res);
         resid.time_ms += t_resid.elapsed_ms();
 
+        Timer t_quality;
+        sse_pred += me::sse_region(curr.data.data(), curr.width, pred.data.data(), pred.width, width, height);
+        quality.time_ms += t_quality.elapsed_ms();
+
+        Timer t_baseline;
+        sse_zero += me::sse_region(curr.data.data(), curr.width, ref.data.data(), ref.width, width, height);
+        baseline.time_ms += t_baseline.elapsed_ms();
+
+        if (pred_out.is_open() || res_out.is_open()) {
+            Timer t_preview;
+            if (pred_out.is_open()) me::write_y4m_luma(pred_out, pred, width, height);
+            if (res_out.is_open()) {
+                me::residual_to_luma(res, curr.width, curr.height, res_view);
+                me::write_y4m_luma(res_out, res_view, width, height);
+            }
+            preview.time_ms += t_preview.elapsed_ms();
+        }
+
         Timer t_write;
         out.write(reinterpret_cast<const char*>(mv.data()),
                   static_cast<std::streamsize>(mv.size() * sizeof(me::MotionVector)));
@@ -153,11 +198,23 @@ int run_me(int argc, char** argv) {
     out.write(reinterpret_cast<const char*>(&header), sizeof(header));
     out.close();
     if (!out) return fail("blad zapisu: " + o.output);
+    if (pred_out.is_open()) {
+        pred_out.close();
+        if (!pred_out) return fail("blad zapisu: " + o.pred_path);
+    }
+    if (res_out.is_open()) {
+        res_out.close();
+        if (!res_out) return fail("blad zapisu: " + o.res_path);
+    }
     total.time_ms = total_timer.elapsed_ms();
     total.candidates = search.candidates;
+    const uint64_t pixels = static_cast<uint64_t>(width) * height * frames;
+    quality.psnr_y = me::psnr_from_sse(sse_pred, pixels);
+    baseline.psnr_y = me::psnr_from_sse(sse_zero, pixels);
+    total.psnr_y = quality.psnr_y;
 
     const me::RunInfo info{o.device, width, height, frames, 1};
-    const std::string json = me::stats_json({read, pad, search, comp, resid, write, total}, info);
+    const std::string json = me::stats_json({read, pad, search, comp, resid, quality, baseline, preview, write, total}, info);
     if (o.json_path.empty()) {
         std::cout << json;
     } else {

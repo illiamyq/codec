@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CUDA_STANDARD 17)
 set(CMAKE_CUDA_STANDARD_REQUIRED ON)
-set(CMAKE_CUDA_ARCHITECTURES 86)
+set(CMAKE_CUDA_ARCHITECTURES 75 86)
 
 if(MSVC)
     add_compile_options($<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=/Zc:preprocessor>)
@@ -32,7 +32,8 @@ add_library(codec_core STATIC
     src/gpu_stages.cu
     src/me/me_cli.cpp
     src/me/me_io.cpp
-    src/me/me_cpu.cpp)
+    src/me/me_cpu.cpp
+    src/me/me_metrics.cpp)
 target_include_directories(codec_core PUBLIC src)
 target_compile_options(codec_core PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--fmad=false>)
 target_link_libraries(codec_core PUBLIC OpenMP::OpenMP_CXX CUDA::cudart_static)
