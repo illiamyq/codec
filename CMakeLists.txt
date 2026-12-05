@@ -53,6 +53,9 @@ target_link_libraries(test_stages PRIVATE codec_core)
 add_executable(test_stream tests/test_stream.cpp)
 target_link_libraries(test_stream PRIVATE codec_core)
 
+add_executable(test_video_io tests/test_video_io.cpp)
+target_link_libraries(test_video_io PRIVATE codec_core)
+
 add_executable(test_gpu tests/test_gpu.cpp)
 target_link_libraries(test_gpu PRIVATE codec_core)
 

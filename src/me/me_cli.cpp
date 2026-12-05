@@ -207,10 +207,12 @@ int run_me(int argc, char** argv) {
     Timer total_timer;
     while (true) {
         Timer t_read;
-        const bool has_ref = ref_reader.next(ref_frame);
-        const bool has_curr = curr_reader.next(curr_frame);
-        if (has_ref != has_curr) return fail("rozna liczba klatek w ref i curr");
-        if (!has_ref) break;
+        const FrameReadStatus ref_status = ref_reader.next(ref_frame, error);
+        if (ref_status == FrameReadStatus::error) return fail(error);
+        const FrameReadStatus curr_status = curr_reader.next(curr_frame, error);
+        if (curr_status == FrameReadStatus::error) return fail(error);
+        if (ref_status != curr_status) return fail("rozna liczba klatek w ref i curr");
+        if (ref_status == FrameReadStatus::end) break;
         read.time_ms += t_read.elapsed_ms();
 
         Timer t_pad;
