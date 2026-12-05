@@ -2,6 +2,7 @@
 #include <iostream>
 #include <random>
 #include <string>
+#include <utility>
 #include "me/me_gpu.hpp"
 
 namespace {
@@ -13,8 +14,8 @@ me::Plane noise(int width, int height, unsigned seed, unsigned mask) {
     return p;
 }
 
-bool matches(int width, int height, int radius, unsigned mask) {
-    me::GpuSearch gpu(width, height, radius);
+bool matches(int width, int height, int radius, unsigned mask, me::GpuKernel kernel) {
+    me::GpuSearch gpu(width, height, radius, kernel);
     std::vector<me::MotionVector> expected;
     std::vector<me::MotionVector> got;
     for (unsigned pass = 0; pass < 3; pass++) {
@@ -40,14 +41,18 @@ int main() {
         unsigned mask;
     };
     const Case cases[] = {{16, 16, 8, 255},   {80, 64, 1, 255},  {80, 64, 8, 255},  {640, 368, 16, 255},
-                          {176, 144, 32, 255}, {176, 144, 16, 1}, {176, 144, 16, 0}, {1040, 32, 64, 255}};
+                          {176, 144, 32, 255}, {176, 144, 16, 1}, {176, 144, 16, 0}, {1040, 32, 64, 255}, {320, 240, 96, 255}};
+    const std::pair<me::GpuKernel, const char*> kernels[] = {
+        {me::GpuKernel::Global, "global"}, {me::GpuKernel::Shared, "shared"}, {me::GpuKernel::Vsad, "vsad"}};
     int failures = 0;
     try {
-        for (const Case& c : cases) {
-            const bool ok = matches(c.width, c.height, c.radius, c.mask);
-            std::cout << (ok ? "OK: " : "BLAD: ") << "gpu = cpu " << c.width << "x" << c.height << " R=" << c.radius
-                      << " maska=" << c.mask << "\n";
-            if (!ok) failures++;
+        for (const auto& k : kernels) {
+            for (const Case& c : cases) {
+                const bool ok = matches(c.width, c.height, c.radius, c.mask, k.first);
+                std::cout << (ok ? "OK: " : "BLAD: ") << k.second << " = cpu " << c.width << "x" << c.height
+                          << " R=" << c.radius << " maska=" << c.mask << "\n";
+                if (!ok) failures++;
+            }
         }
     } catch (const std::exception& e) {
         std::cerr << "blad CUDA: " << e.what() << "\n";

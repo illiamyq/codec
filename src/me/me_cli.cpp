@@ -17,6 +17,7 @@ struct MeOptions {
     std::string pred_path;
     std::string res_path;
     std::string simd = "avx2";
+    std::string kernel = "vsad";
     std::string ref;
     std::string curr;
     std::string output;
@@ -25,7 +26,7 @@ struct MeOptions {
 };
 
 const char* kUsage =
-    "uzycie: mycodec me [--algo fs|ds] [--radius N] [--device cpu|omp|cuda] [--threads N] [--simd scalar|auto|sse2|avx2] [--json plik] [--pred plik.y4m] [--res plik.y4m] ref.y4m curr.y4m out_mv.bin\n";
+    "uzycie: mycodec me [--algo fs|ds] [--radius N] [--device cpu|omp|cuda] [--threads N] [--simd scalar|auto|sse2|avx2] [--kernel global|shared|vsad] [--json plik] [--pred plik.y4m] [--res plik.y4m] ref.y4m curr.y4m out_mv.bin\n";
 
 bool parse_int(const std::string& text, long low, long high, int& out) {
     char* end = nullptr;
@@ -33,6 +34,12 @@ bool parse_int(const std::string& text, long low, long high, int& out) {
     if (text.empty() || *end != '\0' || v < low || v > high) return false;
     out = static_cast<int>(v);
     return true;
+}
+
+me::GpuKernel to_kernel(const std::string& name) {
+    if (name == "global") return me::GpuKernel::Global;
+    if (name == "shared") return me::GpuKernel::Shared;
+    return me::GpuKernel::Vsad;
 }
 
 me::Simd to_simd(const std::string& name) {
@@ -51,7 +58,8 @@ bool parse(int argc, char** argv, MeOptions& o, std::string& error) {
             continue;
         }
         if (arg != "--algo" && arg != "--radius" && arg != "--device" && arg != "--json" &&
-            arg != "--pred" && arg != "--res" && arg != "--threads" && arg != "--simd") {
+            arg != "--pred" && arg != "--res" && arg != "--threads" && arg != "--simd" &&
+            arg != "--kernel") {
             error = "nieznana opcja: " + arg;
             return false;
         }
@@ -72,6 +80,8 @@ bool parse(int argc, char** argv, MeOptions& o, std::string& error) {
             o.res_path = value;
         } else if (arg == "--simd") {
             o.simd = value;
+        } else if (arg == "--kernel") {
+            o.kernel = value;
         } else if (arg == "--threads") {
             if (!parse_int(value, 1, 256, o.threads)) {
                 error = "--threads musi byc liczba 1..256";
@@ -96,6 +106,10 @@ bool parse(int argc, char** argv, MeOptions& o, std::string& error) {
     }
     if (o.simd != "scalar" && o.simd != "auto" && o.simd != "sse2" && o.simd != "avx2") {
         error = "--simd musi byc: scalar, auto, sse2 albo avx2";
+        return false;
+    }
+    if (o.kernel != "global" && o.kernel != "shared" && o.kernel != "vsad") {
+        error = "--kernel musi byc: global, shared albo vsad";
         return false;
     }
     if (positional.size() != 3) {
@@ -183,7 +197,8 @@ int run_me(int argc, char** argv) {
         Timer t_init;
         try {
             gpu = std::make_unique<me::GpuSearch>(static_cast<int>(header.mb_cols) * me::kBlock,
-                                                  static_cast<int>(header.mb_rows) * me::kBlock, o.radius);
+                                                  static_cast<int>(header.mb_rows) * me::kBlock, o.radius,
+                                                  to_kernel(o.kernel));
         } catch (const std::exception& e) {
             return fail(std::string("blad CUDA: ") + e.what());
         }
@@ -273,7 +288,7 @@ int run_me(int argc, char** argv) {
     baseline.psnr_y = me::psnr_from_sse(sse_zero, pixels);
     total.psnr_y = quality.psnr_y;
 
-    const me::RunInfo info{o.device, width, height, frames, cuda ? 0 : threads, cuda ? "brak" : o.simd};
+    const me::RunInfo info{o.device, width, height, frames, cuda ? 0 : threads, cuda ? o.kernel : o.simd};
     std::vector<me::Stat> stats{read, pad};
     if (cuda) stats.insert(stats.end(), {init, h2d, search, d2h});
     else stats.push_back(search);

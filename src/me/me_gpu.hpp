@@ -5,6 +5,10 @@
 
 namespace me {
 
+enum class GpuKernel { Global, Shared, Vsad };
+
+constexpr int kMaxSharedRadius = 96;
+
 struct GpuStageTimes {
     double h2d = 0.0;
     double search = 0.0;
@@ -13,7 +17,7 @@ struct GpuStageTimes {
 
 class GpuSearch {
 public:
-    GpuSearch(int width, int height, int radius);
+    GpuSearch(int width, int height, int radius, GpuKernel kernel = GpuKernel::Shared);
     ~GpuSearch();
     GpuSearch(const GpuSearch&) = delete;
     GpuSearch& operator=(const GpuSearch&) = delete;

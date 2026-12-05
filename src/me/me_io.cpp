@@ -67,7 +67,7 @@ std::string stats_json(const std::vector<Stat>& stats, const RunInfo& info) {
         else out << std::setprecision(6) << s.psnr_y << std::setprecision(3);
         out << ", \"urzadzenie\": \"" << info.device << "\", \"rozdzielczosc\": \"" << info.width << "x"
             << info.height << "\", \"klatki\": " << info.frames << ", \"watki\": " << info.threads
-            << ", \"simd\": \"" << info.simd << "\"}";
+            << ", \"wariant\": \"" << info.simd << "\"}";
         out << (i + 1 < stats.size() ? ",\n" : "\n");
     }
     out << "]\n";

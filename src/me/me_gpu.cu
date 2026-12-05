@@ -8,6 +8,13 @@ namespace me {
 namespace {
 
 constexpr int kThreads = 64;
+constexpr int kBlockThreads = 128;
+constexpr int kWarps = kBlockThreads / 32;
+constexpr int kCurrBytes = kBlock * kBlock;
+
+ME_HD inline int area_stride(int radius) {
+    return ((2 * radius + kBlock + 3) / 4) * 4 + 4;
+}
 
 void check(cudaError_t status, const char* what) {
     if (status != cudaSuccess) throw std::runtime_error(std::string(what) + ": " + cudaGetErrorString(status));
@@ -56,9 +63,108 @@ __global__ void full_search_global(const uint8_t* __restrict__ ref, const uint8_
     mv[index] = best;
 }
 
+__device__ uint32_t sad_shared(const uint8_t* block, const uint8_t* area, int stride) {
+    uint32_t sum = 0;
+    for (int y = 0; y < kBlock; y++) {
+        for (int x = 0; x < kBlock; x++) {
+            const int d = static_cast<int>(block[x]) - static_cast<int>(area[x]);
+            sum += static_cast<uint32_t>(d < 0 ? -d : d);
+        }
+        block += kBlock;
+        area += stride;
+    }
+    return sum;
+}
+
+__device__ uint32_t sad_vsad(const uint32_t* block, const uint32_t* area, int stride_words, int offset) {
+    const uint32_t* row = area + (offset >> 2);
+    const uint32_t shift = static_cast<uint32_t>(offset & 3) * 8;
+    uint32_t sum = 0;
+    for (int y = 0; y < kBlock; y++) {
+        uint32_t low = row[0];
+        for (int i = 0; i < kBlock / 4; i++) {
+            const uint32_t high = row[i + 1];
+            sum += __vsadu4(block[i], __funnelshift_r(low, high, shift));
+            low = high;
+        }
+        block += kBlock / 4;
+        row += stride_words;
+    }
+    return sum;
+}
+
+__device__ uint64_t warp_min(uint64_t value) {
+    for (int offset = 16; offset > 0; offset >>= 1) {
+        const uint64_t other = __shfl_down_sync(0xffffffffu, value, offset);
+        if (other < value) value = other;
+    }
+    return value;
+}
+
+template <bool kVsad>
+__global__ void full_search_shared(const uint8_t* __restrict__ ref, const uint8_t* __restrict__ curr, int width,
+                                   int height, int radius, MotionVector* __restrict__ mv) {
+    extern __shared__ uint8_t sm[];
+    __shared__ uint64_t warp_best[kWarps];
+    uint8_t* block = sm;
+    uint8_t* area = sm + kCurrBytes;
+    const int tid = threadIdx.x;
+    const int index = blockIdx.x;
+    const int cols = width / kBlock;
+    const int bx = (index % cols) * kBlock;
+    const int by = (index / cols) * kBlock;
+    const int dx_min = window_min(bx, radius);
+    const int dy_min = window_min(by, radius);
+    const int nx = window_max(bx, width, radius) - dx_min + 1;
+    const int ny = window_max(by, height, radius) - dy_min + 1;
+    const int area_width = nx + kBlock - 1;
+    const int area_height = ny + kBlock - 1;
+    const int stride = area_stride(radius);
+
+    for (int i = tid; i < kCurrBytes; i += kBlockThreads) {
+        block[i] = curr[(by + i / kBlock) * width + bx + i % kBlock];
+    }
+    const uint8_t* origin = ref + (by + dy_min) * width + bx + dx_min;
+    for (int i = tid; i < area_width * area_height; i += kBlockThreads) {
+        const int x = i % area_width;
+        const int y = i / area_width;
+        area[y * stride + x] = origin[y * width + x];
+    }
+    __syncthreads();
+
+    uint64_t best = ~0ull;
+    for (int k = tid; k < nx * ny; k += kBlockThreads) {
+        const int ox = k % nx;
+        const int oy = k / nx;
+        uint32_t sad;
+        if (kVsad) {
+            sad = sad_vsad(reinterpret_cast<const uint32_t*>(block),
+                           reinterpret_cast<const uint32_t*>(area + oy * stride), stride / 4, ox);
+        } else {
+            sad = sad_shared(block, area + oy * stride + ox, stride);
+        }
+        const uint64_t key = candidate_key(sad, dx_min + ox, dy_min + oy);
+        if (key < best) best = key;
+    }
+
+    const int lane = tid % 32;
+    best = warp_min(best);
+    if (lane == 0) warp_best[tid / 32] = best;
+    __syncthreads();
+    if (tid < 32) {
+        best = warp_min(lane < kWarps ? warp_best[lane] : ~0ull);
+        if (lane == 0) {
+            mv[index].dx = static_cast<int16_t>(static_cast<int>(best & 1023u) - 512);
+            mv[index].dy = static_cast<int16_t>(static_cast<int>((best >> 10) & 1023u) - 512);
+            mv[index].sad = static_cast<uint32_t>(best >> 32);
+        }
+    }
+}
+
 }
 
 struct GpuSearch::Impl {
+    GpuKernel kernel = GpuKernel::Shared;
     int width = 0;
     int height = 0;
     int radius = 0;
@@ -71,8 +177,15 @@ struct GpuSearch::Impl {
     cudaEvent_t events[4] = {};
 
     void launch() {
-        full_search_global<<<(blocks + kThreads - 1) / kThreads, kThreads, 0, stream>>>(ref, curr, width, height,
-                                                                                        radius, mv);
+        const size_t shared = kCurrBytes + static_cast<size_t>(area_stride(radius)) * (2 * radius + kBlock);
+        if (kernel == GpuKernel::Global) {
+            full_search_global<<<(blocks + kThreads - 1) / kThreads, kThreads, 0, stream>>>(ref, curr, width, height,
+                                                                                            radius, mv);
+        } else if (kernel == GpuKernel::Shared) {
+            full_search_shared<false><<<blocks, kBlockThreads, shared, stream>>>(ref, curr, width, height, radius, mv);
+        } else {
+            full_search_shared<true><<<blocks, kBlockThreads, shared, stream>>>(ref, curr, width, height, radius, mv);
+        }
         check(cudaGetLastError(), "uruchomienie kernela");
     }
 
@@ -87,8 +200,12 @@ struct GpuSearch::Impl {
     }
 };
 
-GpuSearch::GpuSearch(int width, int height, int radius) : impl_(new Impl) {
+GpuSearch::GpuSearch(int width, int height, int radius, GpuKernel kernel) : impl_(new Impl) {
+    if (kernel != GpuKernel::Global && radius > kMaxSharedRadius) {
+        throw std::runtime_error("kernele shared i vsad obsluguja R <= 96, uzyj --kernel global");
+    }
     Impl& s = *impl_;
+    s.kernel = kernel;
     s.width = width;
     s.height = height;
     s.radius = radius;
