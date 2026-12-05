@@ -2,6 +2,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
+#include <omp.h>
 #include "timing.hpp"
 #include "video_io.hpp"
 
@@ -13,14 +14,31 @@ struct MeOptions {
     std::string json_path;
     std::string pred_path;
     std::string res_path;
+    std::string simd = "avx2";
     std::string ref;
     std::string curr;
     std::string output;
     int radius = 16;
+    int threads = 0;
 };
 
 const char* kUsage =
-    "uzycie: mycodec me [--algo fs|ds] [--radius N] [--device cpu|omp|cuda] [--json plik] [--pred plik.y4m] [--res plik.y4m] ref.y4m curr.y4m out_mv.bin\n";
+    "uzycie: mycodec me [--algo fs|ds] [--radius N] [--device cpu|omp|cuda] [--threads N] [--simd scalar|auto|sse2|avx2] [--json plik] [--pred plik.y4m] [--res plik.y4m] ref.y4m curr.y4m out_mv.bin\n";
+
+bool parse_int(const std::string& text, long low, long high, int& out) {
+    char* end = nullptr;
+    const long v = std::strtol(text.c_str(), &end, 10);
+    if (text.empty() || *end != '\0' || v < low || v > high) return false;
+    out = static_cast<int>(v);
+    return true;
+}
+
+me::Simd to_simd(const std::string& name) {
+    if (name == "scalar") return me::Simd::Scalar;
+    if (name == "sse2") return me::Simd::Sse2;
+    if (name == "avx2") return me::Simd::Avx2;
+    return me::Simd::Auto;
+}
 
 bool parse(int argc, char** argv, MeOptions& o, std::string& error) {
     std::vector<std::string> positional;
@@ -31,7 +49,7 @@ bool parse(int argc, char** argv, MeOptions& o, std::string& error) {
             continue;
         }
         if (arg != "--algo" && arg != "--radius" && arg != "--device" && arg != "--json" &&
-            arg != "--pred" && arg != "--res") {
+            arg != "--pred" && arg != "--res" && arg != "--threads" && arg != "--simd") {
             error = "nieznana opcja: " + arg;
             return false;
         }
@@ -50,22 +68,32 @@ bool parse(int argc, char** argv, MeOptions& o, std::string& error) {
             o.pred_path = value;
         } else if (arg == "--res") {
             o.res_path = value;
-        } else {
-            char* end = nullptr;
-            const long r = std::strtol(value.c_str(), &end, 10);
-            if (value.empty() || *end != '\0' || r < 1 || r > 128) {
-                error = "--radius musi byc liczba 1..128";
+        } else if (arg == "--simd") {
+            o.simd = value;
+        } else if (arg == "--threads") {
+            if (!parse_int(value, 1, 256, o.threads)) {
+                error = "--threads musi byc liczba 1..256";
                 return false;
             }
-            o.radius = static_cast<int>(r);
+        } else if (!parse_int(value, 1, 128, o.radius)) {
+            error = "--radius musi byc liczba 1..128";
+            return false;
         }
     }
     if (o.algo != "fs") {
         error = "--algo: na razie tylko fs";
         return false;
     }
-    if (o.device != "cpu") {
-        error = "--device: na razie tylko cpu";
+    if (o.device != "cpu" && o.device != "omp") {
+        error = "--device: na razie tylko cpu albo omp";
+        return false;
+    }
+    if (o.device == "cpu" && o.threads != 0) {
+        error = "--threads dotyczy tylko --device omp";
+        return false;
+    }
+    if (o.simd != "scalar" && o.simd != "auto" && o.simd != "sse2" && o.simd != "avx2") {
+        error = "--simd musi byc: scalar, auto, sse2 albo avx2";
         return false;
     }
     if (positional.size() != 3) {
@@ -89,6 +117,9 @@ int run_me(int argc, char** argv) {
     MeOptions o;
     std::string error;
     if (!parse(argc, argv, o, error)) return fail(error + "\n" + kUsage, 2);
+
+    const int threads = o.device == "omp" ? (o.threads > 0 ? o.threads : omp_get_max_threads()) : 1;
+    const me::Simd simd = to_simd(o.simd);
 
     VideoReader ref_reader;
     VideoReader curr_reader;
@@ -156,7 +187,7 @@ int run_me(int argc, char** argv) {
         pad.time_ms += t_pad.elapsed_ms();
 
         Timer t_search;
-        search.candidates += me::full_search(ref, curr, o.radius, mv);
+        search.candidates += me::full_search(ref, curr, o.radius, mv, threads, simd);
         search.time_ms += t_search.elapsed_ms();
 
         Timer t_comp;
@@ -213,7 +244,7 @@ int run_me(int argc, char** argv) {
     baseline.psnr_y = me::psnr_from_sse(sse_zero, pixels);
     total.psnr_y = quality.psnr_y;
 
-    const me::RunInfo info{o.device, width, height, frames, 1};
+    const me::RunInfo info{o.device, width, height, frames, threads, o.simd};
     const std::string json = me::stats_json({read, pad, search, comp, resid, quality, baseline, preview, write, total}, info);
     if (o.json_path.empty()) {
         std::cout << json;

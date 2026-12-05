@@ -34,6 +34,11 @@ add_library(codec_core STATIC
     src/me/me_io.cpp
     src/me/me_cpu.cpp
     src/me/me_metrics.cpp)
+if(MSVC)
+    set_source_files_properties(src/me/me_cpu.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2;/Qvec-report:2")
+else()
+    set_source_files_properties(src/me/me_cpu.cpp PROPERTIES COMPILE_OPTIONS "-mavx2")
+endif()
 target_include_directories(codec_core PUBLIC src)
 target_compile_options(codec_core PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--fmad=false>)
 target_link_libraries(codec_core PUBLIC OpenMP::OpenMP_CXX CUDA::cudart_static)

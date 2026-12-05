@@ -125,5 +125,21 @@ int main() {
     check(std::isinf(me::psnr_from_sse(same, 512)), "PSNR identycznych klatek to inf");
     check(one == 512 && std::abs(me::psnr_from_sse(one, 512) - 48.1308036) < 1e-6, "PSNR dla roznicy 1 to 48.1308 dB");
 
+    const me::Plane c = noise(160, 128, 4);
+    const me::Plane d = noise(160, 128, 5);
+    std::vector<me::MotionVector> expected;
+    const uint64_t expected_count = me::full_search(c, d, 16, expected, 1, me::Simd::Scalar);
+    bool same_all = true;
+    for (me::Simd simd : {me::Simd::Scalar, me::Simd::Auto, me::Simd::Sse2, me::Simd::Avx2}) {
+        for (int threads : {1, 3, 8}) {
+            const uint64_t count = me::full_search(c, d, 16, mv, threads, simd);
+            same_all = same_all && count == expected_count && mv.size() == expected.size();
+            for (size_t i = 0; same_all && i < mv.size(); i++) {
+                same_all = mv[i].dx == expected[i].dx && mv[i].dy == expected[i].dy && mv[i].sad == expected[i].sad;
+            }
+        }
+    }
+    check(same_all, "wszystkie warianty SIMD i liczby watkow zgodne ze skalarnym");
+
     return failures;
 }
