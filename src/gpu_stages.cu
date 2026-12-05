@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <string>
 #include <cuda_runtime.h>
+#include <cub/cub.cuh>
 
 namespace {
 
@@ -16,10 +17,10 @@ void check(cudaError_t error, const char* what) {
 #define CUDA_CHECK(call) check((call), #call)
 
 constexpr int kBlock1d = 256;
-constexpr int kMaxOps = 9;
+constexpr int kMaxOps = 11;
 constexpr int kMaxEvents = kMaxOps + 1;
 
-enum Stage { kH2d, kColor, kSubsample, kPad, kSplit, kDct, kQuant, kStageZigzag, kDpcm, kD2h };
+enum Stage { kH2d, kColor, kSubsample, kPad, kSplit, kDct, kQuant, kStageZigzag, kDpcm, kRle, kCompact, kD2h };
 
 int grid_1d(size_t n) {
     return static_cast<int>((n + kBlock1d - 1) / kBlock1d);
@@ -79,6 +80,8 @@ private:
 struct Slot {
     uint8_t* h_in = nullptr;
     int16_t* h_coef = nullptr;
+    RleSymbol* h_symbols = nullptr;
+    int* h_offsets = nullptr;
     uint8_t* d_in = nullptr;
     uint8_t* d_y = nullptr;
     uint8_t* d_cb_full = nullptr;
@@ -88,8 +91,14 @@ struct Slot {
     float* d_blocks = nullptr;
     int16_t* d_coef_q = nullptr;
     int16_t* d_coef_z = nullptr;
+    RleSymbol* d_symbols = nullptr;
+    RleSymbol* d_compact = nullptr;
+    int* d_counts = nullptr;
+    int* d_offsets = nullptr;
+    void* d_scan_temp = nullptr;
     cudaStream_t stream = nullptr;
     cudaEvent_t ev[kMaxEvents] = {};
+    cudaEvent_t evb[2] = {};
     int stage_of[kMaxOps] = {};
     int ops = 0;
     bool in_flight = false;
@@ -105,6 +114,28 @@ __constant__ int d_zigzag[64];
 __device__ inline uint8_t d_clamp8(float v) {
     v = v < 0.0f ? 0.0f : (v > 255.0f ? 255.0f : v);
     return static_cast<uint8_t>(v + 0.5f);
+}
+
+__device__ inline int d_bit_size(int v) {
+    int a = v < 0 ? -v : v;
+    int s = 0;
+    while (a) {
+        s++;
+        a >>= 1;
+    }
+    return s;
+}
+
+__device__ inline int d_amplitude(int v, int size) {
+    return v >= 0 ? v : v + (1 << size) - 1;
+}
+
+__device__ inline RleSymbol d_make_symbol(int rs, int size, int amp) {
+    RleSymbol s;
+    s.rs = static_cast<uint8_t>(rs);
+    s.size = static_cast<uint8_t>(size);
+    s.amp = static_cast<uint16_t>(amp);
+    return s;
 }
 
 __global__ void k_pad_plane(const uint8_t* src, int sw, int sh, uint8_t* dst, int dw, int dh) {
@@ -203,6 +234,7 @@ __global__ void k_dct_shared(float* blocks, int nblocks) {
     for (int k = 0; k < 8; k++) r += s_t[b][u * 8 + k] * s_c[w * 9 + k];
     if (idx < total) blocks[idx] = r;
 }
+
 __global__ void k_quantize(const float* blocks, size_t total, int16_t* coef) {
     const size_t e = static_cast<size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
     if (e >= total) return;
@@ -235,6 +267,47 @@ __global__ void k_dpcm(int16_t* coef, int mcus, int seg_len, int segments) {
             prev[comp] = dc;
         }
     }
+}
+
+__global__ void k_rle(const int16_t* coef, int nblocks, RleSymbol* symbols, int* counts) {
+    const int b = blockIdx.x * blockDim.x + threadIdx.x;
+    if (b >= nblocks) return;
+    const int16_t* blk = coef + static_cast<size_t>(b) * 64;
+    RleSymbol* out = symbols + static_cast<size_t>(b) * 64;
+    int n = 0;
+    const int dc = blk[0];
+    const int dc_size = d_bit_size(dc);
+    out[n++] = d_make_symbol(dc_size, dc_size, d_amplitude(dc, dc_size));
+    int last = 63;
+    while (last > 0 && blk[last] == 0) last--;
+    int run = 0;
+    for (int i = 1; i <= last; i++) {
+        const int v = blk[i];
+        if (v == 0) {
+            run++;
+            continue;
+        }
+        while (run > 15) {
+            out[n++] = d_make_symbol(0xF0, 0, 0);
+            run -= 16;
+        }
+        const int size = d_bit_size(v);
+        out[n++] = d_make_symbol((run << 4) | size, size, d_amplitude(v, size));
+        run = 0;
+    }
+    if (last < 63) out[n++] = d_make_symbol(0x00, 0, 0);
+    counts[b] = n;
+}
+
+__global__ void k_compact(const RleSymbol* symbols, const int* offsets, int nblocks, RleSymbol* compact) {
+    const size_t e = static_cast<size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
+    const size_t total = static_cast<size_t>(nblocks) * 64;
+    if (e >= total) return;
+    const int b = static_cast<int>(e >> 6);
+    const int i = static_cast<int>(e & 63);
+    const int start = offsets[b];
+    const int count = offsets[b + 1] - start;
+    if (i < count) compact[start + i] = symbols[e];
 }
 
 static void launch_color(const Layout& l, const Slot& s, cudaStream_t st) {
@@ -286,11 +359,24 @@ static void launch_dpcm(const Layout& l, int restart, const Slot& s, cudaStream_
     k_dpcm<<<grid_1d(static_cast<size_t>(segments)), kBlock1d, 0, st>>>(s.d_coef_z, l.mcus, seg_len, segments);
 }
 
+static void launch_rle(const Layout& l, const Slot& s, cudaStream_t st) {
+    k_rle<<<grid_1d(static_cast<size_t>(l.blocks)), kBlock1d, 0, st>>>(s.d_coef_z, l.blocks, s.d_symbols, s.d_counts);
+}
+
+static void launch_compact(const Layout& l, size_t scan_bytes, const Slot& s, cudaStream_t st) {
+    size_t bytes = scan_bytes;
+    CUDA_CHECK(cub::DeviceScan::ExclusiveSum(s.d_scan_temp, bytes, s.d_counts, s.d_offsets, l.blocks + 1, st));
+    const size_t total = static_cast<size_t>(l.blocks) * 64;
+    k_compact<<<grid_1d(total), kBlock1d, 0, st>>>(s.d_symbols, s.d_offsets, l.blocks, s.d_compact);
+}
+
 struct GpuPipeline::Impl {
     Layout layout{};
     bool rgb = false;
+    bool rle_gpu = false;
     size_t frame_bytes = 0;
     size_t coef_bytes = 0;
+    size_t scan_bytes = 0;
     int restart = 0;
     std::vector<Slot> slots;
     cudaEvent_t ev_start = nullptr;
@@ -307,9 +393,19 @@ struct GpuPipeline::Impl {
             cudaFree(s.d_blocks);
             cudaFree(s.d_coef_q);
             cudaFree(s.d_coef_z);
+            cudaFree(s.d_symbols);
+            cudaFree(s.d_compact);
+            cudaFree(s.d_counts);
+            cudaFree(s.d_offsets);
+            cudaFree(s.d_scan_temp);
             cudaFreeHost(s.h_in);
             cudaFreeHost(s.h_coef);
+            cudaFreeHost(s.h_symbols);
+            cudaFreeHost(s.h_offsets);
             for (cudaEvent_t e : s.ev) {
+                if (e) cudaEventDestroy(e);
+            }
+            for (cudaEvent_t e : s.evb) {
                 if (e) cudaEventDestroy(e);
             }
             if (s.stream) cudaStreamDestroy(s.stream);
@@ -320,21 +416,27 @@ struct GpuPipeline::Impl {
 };
 
 GpuPipeline::GpuPipeline(const Layout& layout, bool rgb_input, size_t frame_bytes,
-                         const QuantTables& tables, int restart, int slots)
+                         const QuantTables& tables, int restart, int slots, bool rle_on_gpu)
     : impl_(new Impl) {
     Impl& m = *impl_;
     m.layout = layout;
     m.rgb = rgb_input;
+    m.rle_gpu = rle_on_gpu;
     m.frame_bytes = frame_bytes;
     m.restart = restart;
     const size_t plane_px = static_cast<size_t>(layout.pw) * layout.ph;
     const size_t chroma_px = static_cast<size_t>(layout.cw) * layout.ch;
     const size_t block_elems = static_cast<size_t>(layout.blocks) * 64;
+    const size_t blocks_plus_one = static_cast<size_t>(layout.blocks) + 1;
     m.coef_bytes = block_elems * sizeof(int16_t);
+    if (rle_on_gpu) {
+        CUDA_CHECK(cub::DeviceScan::ExclusiveSum(static_cast<void*>(nullptr), m.scan_bytes,
+                                                 static_cast<int*>(nullptr), static_cast<int*>(nullptr),
+                                                 layout.blocks + 1));
+    }
     m.slots.resize(static_cast<size_t>(slots < 1 ? 1 : slots));
     for (Slot& s : m.slots) {
         s.h_in = alloc_host<uint8_t>(frame_bytes);
-        s.h_coef = alloc_host<int16_t>(block_elems);
         s.d_in = alloc<uint8_t>(frame_bytes);
         s.d_y = alloc<uint8_t>(plane_px);
         if (rgb_input) {
@@ -346,6 +448,19 @@ GpuPipeline::GpuPipeline(const Layout& layout, bool rgb_input, size_t frame_byte
         s.d_blocks = alloc<float>(block_elems);
         s.d_coef_q = alloc<int16_t>(block_elems);
         s.d_coef_z = alloc<int16_t>(block_elems);
+        if (rle_on_gpu) {
+            s.d_symbols = alloc<RleSymbol>(block_elems);
+            s.d_compact = alloc<RleSymbol>(block_elems);
+            s.d_counts = alloc<int>(blocks_plus_one);
+            s.d_offsets = alloc<int>(blocks_plus_one);
+            s.d_scan_temp = alloc<unsigned char>(m.scan_bytes > 0 ? m.scan_bytes : 1);
+            CUDA_CHECK(cudaMemset(s.d_counts + layout.blocks, 0, sizeof(int)));
+            s.h_symbols = alloc_host<RleSymbol>(block_elems);
+            s.h_offsets = alloc_host<int>(blocks_plus_one);
+            for (cudaEvent_t& e : s.evb) CUDA_CHECK(cudaEventCreate(&e));
+        } else {
+            s.h_coef = alloc_host<int16_t>(block_elems);
+        }
         CUDA_CHECK(cudaStreamCreateWithFlags(&s.stream, cudaStreamNonBlocking));
         for (cudaEvent_t& e : s.ev) CUDA_CHECK(cudaEventCreate(&e));
     }
@@ -365,6 +480,14 @@ uint8_t* GpuPipeline::input(int slot) {
 
 const int16_t* GpuPipeline::coefficients(int slot) const {
     return impl_->slots.at(static_cast<size_t>(slot)).h_coef;
+}
+
+const RleSymbol* GpuPipeline::symbols(int slot) const {
+    return impl_->slots.at(static_cast<size_t>(slot)).h_symbols;
+}
+
+const int* GpuPipeline::offsets(int slot) const {
+    return impl_->slots.at(static_cast<size_t>(slot)).h_offsets;
 }
 
 void GpuPipeline::submit(int slot) {
@@ -400,8 +523,18 @@ void GpuPipeline::submit(int slot) {
     mark(kStageZigzag);
     launch_dpcm(l, m.restart, s, s.stream);
     mark(kDpcm);
-    CUDA_CHECK(cudaMemcpyAsync(s.h_coef, s.d_coef_z, m.coef_bytes, cudaMemcpyDeviceToHost, s.stream));
-    mark(kD2h);
+    if (m.rle_gpu) {
+        launch_rle(l, s, s.stream);
+        mark(kRle);
+        launch_compact(l, m.scan_bytes, s, s.stream);
+        mark(kCompact);
+        CUDA_CHECK(cudaMemcpyAsync(s.h_offsets, s.d_offsets, (static_cast<size_t>(l.blocks) + 1) * sizeof(int),
+                                   cudaMemcpyDeviceToHost, s.stream));
+        mark(kD2h);
+    } else {
+        CUDA_CHECK(cudaMemcpyAsync(s.h_coef, s.d_coef_z, m.coef_bytes, cudaMemcpyDeviceToHost, s.stream));
+        mark(kD2h);
+    }
     s.ops = k;
     s.in_flight = true;
     cudaStreamQuery(s.stream);
@@ -409,14 +542,27 @@ void GpuPipeline::submit(int slot) {
 }
 
 void GpuPipeline::wait(int slot) {
-    Slot& s = impl_->slots.at(static_cast<size_t>(slot));
+    Impl& m = *impl_;
+    Slot& s = m.slots.at(static_cast<size_t>(slot));
     if (!s.in_flight) return;
     CUDA_CHECK(cudaEventSynchronize(s.ev[s.ops]));
+    if (m.rle_gpu) {
+        const int total = s.h_offsets[m.layout.blocks];
+        if (total < 0 || static_cast<size_t>(total) > static_cast<size_t>(m.layout.blocks) * 64) {
+            throw std::runtime_error("wait: bledna liczba symboli RLE");
+        }
+        CUDA_CHECK(cudaEventRecord(s.evb[0], s.stream));
+        CUDA_CHECK(cudaMemcpyAsync(s.h_symbols, s.d_compact, static_cast<size_t>(total) * sizeof(RleSymbol),
+                                   cudaMemcpyDeviceToHost, s.stream));
+        CUDA_CHECK(cudaEventRecord(s.evb[1], s.stream));
+        CUDA_CHECK(cudaEventSynchronize(s.evb[1]));
+    }
     s.in_flight = false;
 }
 
 GpuTimes GpuPipeline::times(int slot) {
-    Slot& s = impl_->slots.at(static_cast<size_t>(slot));
+    Impl& m = *impl_;
+    Slot& s = m.slots.at(static_cast<size_t>(slot));
     GpuTimes t;
     for (int k = 0; k < s.ops; k++) {
         float ms = 0.0f;
@@ -429,11 +575,18 @@ GpuTimes GpuPipeline::times(int slot) {
         case kSplit: t.split += ms; break;
         case kDct: t.dct += ms; break;
         case kQuant: t.quant += ms; break;
-        case kStageZigzag: t.zigzag += ms; break; // bo name conflicts z kZigzag.
+        case kStageZigzag: t.zigzag += ms; break;
         case kDpcm: t.dpcm += ms; break;
+        case kRle: t.rle += ms; break;
+        case kCompact: t.compact += ms; break;
         case kD2h: t.d2h += ms; break;
         default: break;
         }
+    }
+    if (m.rle_gpu) {
+        float ms = 0.0f;
+        CUDA_CHECK(cudaEventElapsedTime(&ms, s.evb[0], s.evb[1]));
+        t.d2h += ms;
     }
     return t;
 }
@@ -506,6 +659,22 @@ double GpuPipeline::dpcm() {
     return timer.stop();
 }
 
+double GpuPipeline::rle() {
+    Impl& m = *impl_;
+    if (!m.rle_gpu) throw std::runtime_error("rle: potok zbudowany bez RLE na GPU");
+    EventTimer timer(m.ev_start, m.ev_stop);
+    launch_rle(m.layout, m.slots[0], 0);
+    return timer.stop();
+}
+
+double GpuPipeline::compact() {
+    Impl& m = *impl_;
+    if (!m.rle_gpu) throw std::runtime_error("compact: potok zbudowany bez RLE na GPU");
+    EventTimer timer(m.ev_start, m.ev_stop);
+    launch_compact(m.layout, m.scan_bytes, m.slots[0], 0);
+    return timer.stop();
+}
+
 double GpuPipeline::download_coef(std::vector<int16_t>& coef) {
     Impl& m = *impl_;
     const size_t total = static_cast<size_t>(m.layout.blocks) * 64;
@@ -550,4 +719,22 @@ void GpuPipeline::read_quant(std::vector<int16_t>& coef) {
     const size_t total = static_cast<size_t>(m.layout.blocks) * 64;
     coef.resize(total);
     CUDA_CHECK(cudaMemcpy(coef.data(), m.slots[0].d_coef_q, total * sizeof(int16_t), cudaMemcpyDeviceToHost));
+}
+
+void GpuPipeline::read_rle_fixed(std::vector<RleSymbol>& symbols, std::vector<int>& counts) {
+    Impl& m = *impl_;
+    const size_t nb = static_cast<size_t>(m.layout.blocks);
+    symbols.resize(nb * 64);
+    counts.resize(nb);
+    CUDA_CHECK(cudaMemcpy(symbols.data(), m.slots[0].d_symbols, nb * 64 * sizeof(RleSymbol), cudaMemcpyDeviceToHost));
+    CUDA_CHECK(cudaMemcpy(counts.data(), m.slots[0].d_counts, nb * sizeof(int), cudaMemcpyDeviceToHost));
+}
+
+void GpuPipeline::read_compact(std::vector<RleSymbol>& symbols, std::vector<int>& offsets) {
+    Impl& m = *impl_;
+    const size_t nb = static_cast<size_t>(m.layout.blocks);
+    offsets.resize(nb + 1);
+    CUDA_CHECK(cudaMemcpy(offsets.data(), m.slots[0].d_offsets, (nb + 1) * sizeof(int), cudaMemcpyDeviceToHost));
+    symbols.resize(static_cast<size_t>(offsets[nb]));
+    CUDA_CHECK(cudaMemcpy(symbols.data(), m.slots[0].d_compact, symbols.size() * sizeof(RleSymbol), cudaMemcpyDeviceToHost));
 }

@@ -7,11 +7,12 @@
 // bazowa obsluga tych opcji w parse_args i - usage dla odniesienia w terminalu bezposrednio 
 
 std::string usage() {
-    return "uzycie: mycodec encode --mode intra --device cpu|omp|cuda [--quality N] [--restart N] [--size WxH] [--fps N] [--json plik] wejscie wyjscie\n"
+    return "uzycie: mycodec encode --mode intra --device cpu|omp|cuda [--rle cpu|gpu] [--threads N] [--slots N] [--preload] [--quality N] [--restart N] [--size WxH] [--fps N] [--json plik] wejscie wyjscie\n"
            "wejscie: .y4m (4:2:0) albo surowy RGB24 (wymaga --size)\n"
            "--restart: liczba MCU na segment (domyslnie jeden wiersz MCU, 0 = bez restartow)\n"
-           "--threads: liczba watkow CPU (omp, a dla cuda: RLE i Huffman); domyslnie wszystkie\n"
+           "--threads: liczba watkow CPU (omp, a dla cuda: Huffman i ewentualnie RLE); domyslnie wszystkie\n"
            "--slots: liczba klatek w locie dla cuda (1..8, domyslnie 3)\n"
+           "--rle: gdzie liczyc RLE dla cuda (gpu domyslnie, cpu = poprzednia wersja)\n"
            "--preload: wczytaj wszystkie klatki do pamieci przed kodowaniem (bez I/O w czasie)\n";
 }
 
@@ -29,7 +30,7 @@ bool parse_args(int argc, char** argv, Options& opts, std::string& error) {
         }
         if (arg == "--mode" || arg == "--device" || arg == "--size" || arg == "--fps" ||
             arg == "--json" || arg == "--quality" || arg == "--restart" || arg == "--threads" ||
-            arg == "--slots") {
+            arg == "--slots" || arg == "--rle") {
             if (i + 1 >= argc) {
                 error = "brak wartosci dla " + arg;
                 return false;
@@ -61,6 +62,12 @@ bool parse_args(int argc, char** argv, Options& opts, std::string& error) {
                 opts.slots = std::atoi(value.c_str());
                 if (opts.slots < 1 || opts.slots > 8) {
                     error = "--slots musi byc w zakresie 1..8";
+                    return false;
+                }
+            } else if (arg == "--rle") {
+                opts.rle = value;
+                if (value != "cpu" && value != "gpu") {
+                    error = "--rle musi byc: cpu albo gpu";
                     return false;
                 }
             } else {

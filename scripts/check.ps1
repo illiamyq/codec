@@ -70,15 +70,19 @@ foreach ($case in $cases) {
             $failed++
         }
     }
-    & $exe encode --mode intra --device cuda @extra --size 70x50 --fps 30 $inFile $tmp | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "BLAD: $($case.name) (cuda, kodowanie)"
-        $failed++
-    } elseif ((Get-FileHash $tmp -Algorithm SHA256).Hash -eq $hash) {
-        Write-Host "OK: $($case.name) (cuda, identyczny z cpu)"
-    } else {
-        Write-Host "BLAD: $($case.name) (cuda, inny wynik niz cpu)"
-        $failed++
+    foreach ($rle in @("gpu", "cpu")) {
+        & $exe encode --mode intra --device cuda --rle $rle @extra --size 70x50 --fps 30 $inFile $tmp | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "BLAD: $($case.name) (cuda, rle $rle, kodowanie)"
+            $failed++
+            continue
+        }
+        if ((Get-FileHash $tmp -Algorithm SHA256).Hash -eq $hash) {
+            Write-Host "OK: $($case.name) (cuda, rle $rle, identyczny z cpu)"
+        } else {
+            Write-Host "BLAD: $($case.name) (cuda, rle $rle, inny wynik niz cpu)"
+            $failed++
+        }
     }
 }
 

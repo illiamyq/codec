@@ -38,7 +38,7 @@ foreach ($t in $Threads) {
         $sum = 0.0
         foreach ($r in $json) {
             $run[$r.etap] = [double]$r.czas_ms
-            if ($r.etap -ne "wczytanie" -and $r.etap -ne "zapis") { $sum += [double]$r.czas_ms }
+            if ($r.etap -ne "wczytanie" -and $r.etap -ne "zapis" -and $r.etap -ne "calosc") { $sum += [double]$r.czas_ms }
         }
         $run["suma_obliczen"] = $sum
         $runs += ,$run

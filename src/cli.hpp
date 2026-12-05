@@ -4,6 +4,7 @@
 struct Options {
     std::string mode = "intra";
     std::string device = "cpu";
+    std::string rle = "gpu";
     std::string input;
     std::string output;
     std::string json_path;
