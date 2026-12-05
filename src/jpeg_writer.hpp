@@ -27,4 +27,7 @@ void write_headers(std::vector<uint8_t>& out, const Layout& layout, const QuantT
 void encode_scan(std::vector<uint8_t>& out, const std::vector<RleSymbol>& symbols,
                  const std::vector<uint8_t>& counts, const Layout& layout, int restart);
 
+void encode_scan_compact(std::vector<uint8_t>& out, const RleSymbol* symbols, const int* offsets,
+        const Layout& layout, int restart);
+
 void write_eoi(std::vector<uint8_t>& out);

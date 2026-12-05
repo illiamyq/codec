@@ -204,6 +204,72 @@ void run_async_case(const Case& c) {
     }
     for (int f = total - slots; f < total; f++) consume(f);
 }
+bool same_symbol(const RleSymbol& a, const RleSymbol& b) {
+    return a.rs == b.rs && a.size == b.size && a.amp == b.amp;
+}
+
+void run_rle_case(const Case& c) {
+    const Layout layout = make_layout(c.width, c.height);
+    const int restart = c.restart < 0 ? layout.mcu_cols : c.restart;
+    const QuantTables tables = make_quant_tables(75);
+    set_threads(1);
+    const std::vector<uint8_t> frame = make_frame(layout, c.rgb, 777u);
+    const std::vector<int16_t> coef = cpu_final(layout, c.rgb, frame, tables, restart);
+    std::vector<RleSymbol> want_symbols;
+    std::vector<uint8_t> want_counts;
+    cpu::rle(coef, layout.blocks, want_symbols, want_counts);
+
+    GpuPipeline gpu(layout, c.rgb, frame.size(), tables, restart, 1, true);
+    gpu.upload(frame.data(), frame.size());
+    if (c.rgb) {
+        gpu.color();
+        gpu.subsample();
+    } else {
+        gpu.pad();
+    }
+    gpu.split_blocks();
+    gpu.dct();
+    gpu.quantize();
+    gpu.zigzag();
+    gpu.dpcm();
+    gpu.rle();
+
+    std::vector<RleSymbol> fixed;
+    std::vector<int> counts;
+    gpu.read_rle_fixed(fixed, counts);
+    bool counts_ok = counts.size() == want_counts.size();
+    for (size_t b = 0; counts_ok && b < counts.size(); b++) {
+        if (counts[b] != want_counts[b]) counts_ok = false;
+    }
+    bool symbols_ok = counts_ok;
+    for (size_t b = 0; symbols_ok && b < counts.size(); b++) {
+        for (int i = 0; i < counts[b]; i++) {
+            if (!same_symbol(fixed[b * 64 + i], want_symbols[b * 64 + i])) symbols_ok = false;
+        }
+    }
+    report(c.name, "RLE na GPU: liczby symboli", counts_ok, "");
+    report(c.name, "RLE na GPU: symbole", symbols_ok, "");
+
+    gpu.compact();
+    std::vector<RleSymbol> compact;
+    std::vector<int> offsets;
+    gpu.read_compact(compact, offsets);
+    bool offsets_ok = offsets.size() == want_counts.size() + 1;
+    int expected = 0;
+    for (size_t b = 0; offsets_ok && b < want_counts.size(); b++) {
+        if (offsets[b] != expected) offsets_ok = false;
+        expected += want_counts[b];
+    }
+    offsets_ok = offsets_ok && offsets.back() == expected && compact.size() == static_cast<size_t>(expected);
+    bool compact_ok = offsets_ok;
+    for (size_t b = 0; compact_ok && b < want_counts.size(); b++) {
+        for (int i = 0; i < want_counts[b]; i++) {
+            if (!same_symbol(compact[static_cast<size_t>(offsets[b]) + i], want_symbols[b * 64 + i])) compact_ok = false;
+        }
+    }
+    report(c.name, "kompaktowanie: offsety", offsets_ok, "");
+    report(c.name, "kompaktowanie: symbole", compact_ok, "");
+}
 }
 
 int main() {
@@ -218,6 +284,7 @@ int main() {
         try {
             run_case(c);
             run_async_case(c);
+            run_rle_case(c);
         } catch (const std::exception& e) {
             std::printf("BLAD: %s: wyjatek: %s\n", c.name, e.what());
             failures++;

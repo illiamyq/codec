@@ -120,8 +120,10 @@ void write_headers(std::vector<uint8_t>& out, const Layout& layout, const QuantT
     put8(out, 0);
 }
 
-void encode_scan(std::vector<uint8_t>& out, const std::vector<RleSymbol>& symbols,
-                 const std::vector<uint8_t>& counts, const Layout& layout, int restart) {
+namespace {
+
+template <class BlockFn>
+void encode_segments(std::vector<uint8_t>& out, const Layout& layout, int restart, BlockFn block) {
     const int seg_len = restart > 0 ? restart : layout.mcus;
     const int segments = (layout.mcus + seg_len - 1) / seg_len;
     std::vector<std::vector<uint8_t>> parts(static_cast<size_t>(segments));
@@ -133,9 +135,10 @@ void encode_scan(std::vector<uint8_t>& out, const std::vector<RleSymbol>& symbol
         for (int m = first; m < last; m++) {
             for (int k = 0; k < 6; k++) {
                 const bool chroma = k >= 4;
-                const size_t block = static_cast<size_t>(m) * 6 + k;
-                encode_block(writer, symbols.data() + block * 64, counts[block],
-                             huff_code(false, chroma), huff_code(true, chroma));
+                const RleSymbol* syms;
+                int count;
+                block(static_cast<size_t>(m) * 6 + k, syms, count);
+                encode_block(writer, syms, count, huff_code(false, chroma), huff_code(true, chroma));
             }
         }
         writer.flush();
@@ -147,6 +150,24 @@ void encode_scan(std::vector<uint8_t>& out, const std::vector<RleSymbol>& symbol
         }
         out.insert(out.end(), parts[static_cast<size_t>(s)].begin(), parts[static_cast<size_t>(s)].end());
     }
+}
+
+}
+
+void encode_scan(std::vector<uint8_t>& out, const std::vector<RleSymbol>& symbols,
+                 const std::vector<uint8_t>& counts, const Layout& layout, int restart) {
+    encode_segments(out, layout, restart, [&](size_t b, const RleSymbol*& syms, int& count) {
+        syms = symbols.data() + b * 64;
+        count = counts[b];
+    });
+}
+
+void encode_scan_compact(std::vector<uint8_t>& out, const RleSymbol* symbols, const int* offsets,
+                         const Layout& layout, int restart) {
+    encode_segments(out, layout, restart, [&](size_t b, const RleSymbol*& syms, int& count) {
+        syms = symbols + offsets[b];
+        count = offsets[b + 1] - offsets[b];
+    });
 }
 
 void write_eoi(std::vector<uint8_t>& out) {

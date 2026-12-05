@@ -40,6 +40,7 @@ int main(int argc, char** argv) {
     }
     const bool omp = opts.device == "omp";
     const bool cuda = opts.device == "cuda";
+    const bool rle_gpu = cuda && opts.rle == "gpu";
     if (opts.device == "cpu" && opts.threads != 0) {
         std::cerr << "--threads dotyczy tylko --device omp lub cuda\n";
         return 2;
@@ -109,8 +110,9 @@ int main(int argc, char** argv) {
     StageRecord rec_quant = make_record("kwantyzacja", info, stage_device, stage_threads);
     StageRecord rec_zigzag = make_record("zigzag", info, stage_device, stage_threads);
     StageRecord rec_dpcm = make_record("dpcm", info, stage_device, stage_threads);
+    StageRecord rec_rle = make_record("rle", info, rle_gpu ? "cuda" : cpu_device, rle_gpu ? 0 : threads);
+    StageRecord rec_compact = make_record("kompakcja", info, "cuda", 0);
     StageRecord rec_d2h = make_record("d2h", info, "cuda", 0);
-    StageRecord rec_rle = make_record("rle", info, cpu_device, threads);
     StageRecord rec_head = make_record("naglowki_jpeg", info, "cpu", 1);
     StageRecord rec_huff = make_record("huffman", info, cpu_device, threads);
     StageRecord rec_write = make_record("zapis", info, "cpu", 1);
@@ -124,12 +126,7 @@ int main(int argc, char** argv) {
     std::vector<uint8_t> jpeg;
     int frames = 0;
 
-    auto finish_frame = [&](const int16_t* coef_ptr) {
-        timed(rec_rle, [&] { cpu::rle(coef_ptr, layout.blocks, symbols, counts); });
-        uint64_t used = 0;
-        for (uint8_t c : counts) used += c;
-        rec_rle.bytes += used * sizeof(RleSymbol);
-
+    auto emit_jpeg = [&](auto&& scan) {
         timed(rec_head, [&] {
             jpeg.clear();
             write_headers(jpeg, layout, tables, restart);
@@ -138,7 +135,7 @@ int main(int argc, char** argv) {
         rec_head.bytes += head_size;
 
         timed(rec_huff, [&] {
-            encode_scan(jpeg, symbols, counts, layout, restart);
+            scan(jpeg);
             write_eoi(jpeg);
         });
         rec_huff.bytes += jpeg.size() - head_size;
@@ -150,7 +147,19 @@ int main(int argc, char** argv) {
         frames++;
     };
 
-    auto add_gpu = [&](const GpuTimes& t) {
+    auto finish_frame = [&](const int16_t* coef_ptr) {
+        timed(rec_rle, [&] { cpu::rle(coef_ptr, layout.blocks, symbols, counts); });
+        uint64_t used = 0;
+        for (uint8_t c : counts) used += c;
+        rec_rle.bytes += used * sizeof(RleSymbol);
+        emit_jpeg([&](std::vector<uint8_t>& out) { encode_scan(out, symbols, counts, layout, restart); });
+    };
+
+    auto finish_compact = [&](const RleSymbol* syms, const int* offsets) {
+        emit_jpeg([&](std::vector<uint8_t>& out) { encode_scan_compact(out, syms, offsets, layout, restart); });
+    };
+
+    auto add_gpu = [&](const GpuTimes& t, uint64_t used) {
         rec_h2d.time_ms += t.h2d;
         rec_h2d.bytes += frame_bytes;
         if (rgb) {
@@ -173,13 +182,21 @@ int main(int argc, char** argv) {
         rec_dpcm.time_ms += t.dpcm;
         rec_dpcm.bytes += block_elems * sizeof(int16_t);
         rec_d2h.time_ms += t.d2h;
-        rec_d2h.bytes += block_elems * sizeof(int16_t);
+        if (rle_gpu) {
+            rec_rle.time_ms += t.rle;
+            rec_rle.bytes += used * sizeof(RleSymbol);
+            rec_compact.time_ms += t.compact;
+            rec_compact.bytes += used * sizeof(RleSymbol);
+            rec_d2h.bytes += (static_cast<uint64_t>(layout.blocks) + 1) * sizeof(int) + used * sizeof(RleSymbol);
+        } else {
+            rec_d2h.bytes += block_elems * sizeof(int16_t);
+        }
     };
 
     try {
         std::unique_ptr<GpuPipeline> gpu;
         if (cuda) {
-            gpu = std::make_unique<GpuPipeline>(layout, rgb, frame_bytes, tables, restart, opts.slots);
+            gpu = std::make_unique<GpuPipeline>(layout, rgb, frame_bytes, tables, restart, opts.slots, rle_gpu);
         }
 
         Timer total_timer;
@@ -208,8 +225,15 @@ int main(int argc, char** argv) {
                 const int slot = inflight.front();
                 inflight.pop_front();
                 gpu->wait(slot);
-                add_gpu(gpu->times(slot));
-                finish_frame(gpu->coefficients(slot));
+                if (rle_gpu) {
+                    const int* offsets = gpu->offsets(slot);
+                    const uint64_t used = static_cast<uint64_t>(offsets[layout.blocks]);
+                    add_gpu(gpu->times(slot), used);
+                    finish_compact(gpu->symbols(slot), offsets);
+                } else {
+                    add_gpu(gpu->times(slot), 0);
+                    finish_frame(gpu->coefficients(slot));
+                }
             }
         } else {
             Frame frame;
@@ -276,8 +300,12 @@ int main(int argc, char** argv) {
     records.push_back(rec_quant);
     records.push_back(rec_zigzag);
     records.push_back(rec_dpcm);
+    if (rle_gpu) {
+        records.push_back(rec_rle);
+        records.push_back(rec_compact);
+    }
     if (cuda) records.push_back(rec_d2h);
-    records.push_back(rec_rle);
+    if (!rle_gpu) records.push_back(rec_rle);
     records.push_back(rec_head);
     records.push_back(rec_huff);
     records.push_back(rec_write);
