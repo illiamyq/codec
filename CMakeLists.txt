@@ -29,7 +29,9 @@ add_library(codec_core STATIC
     src/stages_cpu.cpp
     src/huffman.cpp
     src/jpeg_writer.cpp
-    src/gpu_stages.cu)
+    src/gpu_stages.cu
+    src/me/me_cli.cpp
+    src/me/me_io.cpp)
 target_include_directories(codec_core PUBLIC src)
 target_compile_options(codec_core PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--fmad=false>)
 target_link_libraries(codec_core PUBLIC OpenMP::OpenMP_CXX CUDA::cudart_static)

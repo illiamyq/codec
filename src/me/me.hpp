@@ -1,0 +1,58 @@
+#pragma once
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace me {
+
+constexpr int kBlock = 16;
+constexpr uint32_t kSadUnset = 0xFFFFFFFFu;
+
+struct MotionVector {
+    int16_t dx;
+    int16_t dy;
+    uint32_t sad;
+};
+static_assert(sizeof(MotionVector) == 8, "MotionVector");
+
+struct MvHeader {
+    char magic[4];
+    uint16_t version;
+    uint16_t block;
+    uint32_t width;
+    uint32_t height;
+    uint32_t mb_cols;
+    uint32_t mb_rows;
+    uint32_t radius;
+    uint32_t frames;
+};
+static_assert(sizeof(MvHeader) == 32, "MvHeader");
+
+struct Plane {
+    int width = 0;
+    int height = 0;
+    std::vector<uint8_t> data;
+};
+
+struct Stat {
+    std::string stage;
+    double time_ms = 0.0;
+    uint64_t candidates = 0;
+    double psnr_y = -1.0;
+};
+
+struct RunInfo {
+    std::string device;
+    int width = 0;
+    int height = 0;
+    int frames = 0;
+    int threads = 1;
+};
+
+void pad_luma(const uint8_t* src, int width, int height, Plane& out);
+MvHeader make_header(int width, int height, int radius, int frames);
+std::string stats_json(const std::vector<Stat>& stats, const RunInfo& info);
+
+}
+
+int run_me(int argc, char** argv);

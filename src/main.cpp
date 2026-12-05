@@ -15,6 +15,7 @@
 #include "tables.hpp"
 #include "timing.hpp"
 #include "video_io.hpp"
+#include "me/me.hpp"
 
 namespace {
 
@@ -32,6 +33,9 @@ StageRecord make_record(const std::string& name, const VideoInfo& info, const st
 }
 
 int main(int argc, char** argv) {
+    if (argc >= 2 && std::string(argv[1]) == "me") {
+        return run_me(argc, argv);
+    }
     Options opts;
     std::string error;
     if (!parse_args(argc, argv, opts, error)) {
