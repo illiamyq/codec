@@ -28,6 +28,7 @@ from mycodec_cluster.worker import (
     _download_input,
     _execute_job,
     _heartbeat,
+    _me_args,
     _prepare_input,
 )
 
@@ -70,6 +71,57 @@ def test_codec_arguments_preserve_paths_with_spaces(tmp_path: Path) -> None:
         "/jobs/{job_id}",
         "/workers",
     }
+
+
+def test_me_job_requires_both_inputs_and_cpu() -> None:
+    with pytest.raises(ValidationError):
+        JobRequest(kind="me", work_units=10, reference_path="ref.y4m")
+
+    with pytest.raises(ValidationError):
+        JobRequest(
+            kind="me",
+            work_units=10,
+            reference_path="ref.y4m",
+            current_path="curr.mp4",
+        )
+
+    with pytest.raises(ValidationError):
+        JobRequest(
+            kind="me",
+            work_units=10,
+            reference_path="ref.y4m",
+            current_path="curr.y4m",
+            device="cuda",
+        )
+
+
+def test_me_arguments_match_new_codec_cli(tmp_path: Path) -> None:
+    reference_path = tmp_path / "reference clip.y4m"
+    current_path = tmp_path / "current clip.y4m"
+    reference_path.write_bytes(b"")
+    current_path.write_bytes(b"")
+    output_path = tmp_path / "motion vectors.bin"
+    timing_path = tmp_path / "timings.json"
+    request = JobRequest(
+        kind="me",
+        work_units=10,
+        reference_path=str(reference_path),
+        current_path=str(current_path),
+        radius=24,
+    )
+
+    args = _me_args(
+        request,
+        "mycodec.exe",
+        reference_path,
+        current_path,
+        output_path,
+        timing_path,
+    )
+
+    assert args[:2] == ["mycodec.exe", "me"]
+    assert args[args.index("--radius") + 1] == "24"
+    assert args[-3:] == [str(reference_path), str(current_path), str(output_path)]
 
 
 def test_http_download_writes_the_received_bytes(
@@ -138,6 +190,36 @@ def test_http_y4m_keeps_extension_for_video_reader(
     assert transfer_seconds is not None
 
 
+def test_parallel_y4m_inputs_download_to_distinct_paths(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "mycodec_cluster.worker.urlopen",
+        lambda uri, timeout: io.BytesIO(uri.encode()),
+    )
+
+    async def scenario() -> tuple[Path, Path]:
+        reference, _ = await _prepare_input(
+            "https://example.test/clip.y4m?version=ref",
+            tmp_path,
+            "reference",
+        )
+        current, _ = await _prepare_input(
+            "https://example.test/clip.y4m?version=current",
+            tmp_path,
+            "current",
+        )
+        return reference, current
+
+    reference, current = asyncio.run(scenario())
+
+    assert reference != current
+    assert reference.name == "reference.y4m"
+    assert current.name == "current.y4m"
+    assert reference.read_bytes() != current.read_bytes()
+
+
 def test_transfer_profile_checks_shared_and_http_contents(tmp_path: Path) -> None:
     payload = b"same input over both paths" * 100
     shared_path = tmp_path / "input.bin"
@@ -166,6 +248,67 @@ def test_transfer_profile_checks_shared_and_http_contents(tmp_path: Path) -> Non
 
     assert [row["source_type"] for row in rows] == ["shared_fs", "http"]
     assert all(row["bytes"] == len(payload) for row in rows)
+
+
+def test_me_job_executes_cli_and_persists_motion_vector_output(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def scenario() -> None:
+        redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
+        reference_path = tmp_path / "reference.y4m"
+        current_path = tmp_path / "current.y4m"
+        reference_path.write_bytes(b"reference")
+        current_path.write_bytes(b"current")
+        request = JobRequest(
+            kind="me",
+            work_units=1,
+            reference_path=str(reference_path),
+            current_path=str(current_path),
+        )
+        await redis.hset(
+            f"{JOB_PREFIX}me-job",
+            mapping={
+                "request": request.model_dump_json(),
+                "status": "assigned",
+                "worker_id": "worker-me",
+            },
+        )
+        captured_args: list[str] = []
+
+        async def fake_run_codec(
+            args: list[str],
+            timeout_seconds: float,
+        ) -> tuple[int, str, str]:
+            captured_args.extend(args)
+            Path(args[-1]).write_bytes(b"motion-vector-output")
+            timing_path = Path(args[args.index("--json") + 1])
+            timing_path.write_text("[]", encoding="utf-8")
+            return 0, "", ""
+
+        monkeypatch.setattr("mycodec_cluster.worker._run_codec", fake_run_codec)
+        await _execute_job(
+            redis=redis,
+            worker_id="worker-me",
+            job_id="me-job",
+            speed=1,
+            output_dir=tmp_path / "worker-output",
+            codec_path="mycodec.exe",
+            timeout_seconds=1,
+        )
+
+        record = await redis.hgetall(f"{JOB_PREFIX}me-job")
+        result = json.loads(record["result"])
+        assert record["status"] == "completed"
+        assert result["execution"] == "motion_estimation"
+        assert Path(result["output_path"]).suffix == ".bin"
+        assert result["output_bytes"] == len(b"motion-vector-output")
+        assert result["stage_timings"] == []
+        assert captured_args[1] == "me"
+        assert captured_args[-3:-1] == [str(reference_path), str(current_path)]
+        await redis.aclose()
+
+    asyncio.run(scenario())
 
 
 def test_dispatcher_retries_after_transient_redis_error(
@@ -216,6 +359,56 @@ def test_dispatcher_retries_after_transient_redis_error(
             assert job["status"] == "assigned"
             assert job["worker_id"] == "worker-test"
             assert xread_failures == 1
+        finally:
+            dispatcher.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await dispatcher
+            await redis.aclose()
+
+    asyncio.run(scenario())
+
+
+def test_dispatcher_routes_me_jobs_to_capable_workers() -> None:
+    async def scenario() -> None:
+        redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
+        for worker_id, capabilities in (
+            ("worker-intra", ["intra"]),
+            ("worker-me", ["me"]),
+        ):
+            await redis.sadd(WORKERS_SET, worker_id)
+            await redis.hset(
+                f"{WORKER_PREFIX}{worker_id}",
+                mapping={
+                    "last_seen": time.time(),
+                    "speed": 1000,
+                    "assigned_work": 0,
+                    "capabilities": json.dumps(capabilities),
+                },
+            )
+        request = JobRequest(
+            kind="me",
+            work_units=1,
+            reference_path="reference.y4m",
+            current_path="current.y4m",
+        )
+        await redis.hset(
+            f"{JOB_PREFIX}me-dispatch",
+            mapping={
+                "request": request.model_dump_json(),
+                "status": "queued",
+                "work_units": 1,
+            },
+        )
+        await redis.xadd(PENDING_STREAM, {"job_id": "me-dispatch"})
+        dispatcher = asyncio.create_task(_dispatch_loop(redis, "mct"))
+        try:
+            for _ in range(100):
+                job = await redis.hgetall(f"{JOB_PREFIX}me-dispatch")
+                if job.get("status") == "assigned":
+                    break
+                await asyncio.sleep(0.01)
+            assert job["status"] == "assigned"
+            assert job["worker_id"] == "worker-me"
         finally:
             dispatcher.cancel()
             with pytest.raises(asyncio.CancelledError):

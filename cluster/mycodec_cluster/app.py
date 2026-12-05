@@ -7,7 +7,9 @@ import os
 import time
 import uuid
 from contextlib import asynccontextmanager, suppress
+from pathlib import Path
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -28,19 +30,22 @@ logger = logging.getLogger(__name__)
 class JobRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal["simulation", "codec"]
+    kind: Literal["simulation", "codec", "me"]
     work_units: float = Field(gt=0, allow_inf_nan=False)
     input_path: str | None = None
+    reference_path: str | None = None
+    current_path: str | None = None
     width: int | None = Field(default=None, gt=0)
     height: int | None = Field(default=None, gt=0)
     fps: int = Field(default=30, gt=0)
     quality: int = Field(default=90, ge=1, le=100)
     restart: int = Field(default=-1, ge=-1, le=65535)
+    radius: int = Field(default=16, ge=1, le=128)
     device: Literal["cpu", "omp", "cuda"] = "cpu"
     threads: int | None = Field(default=None, ge=1)
 
     @model_validator(mode="after")
-    def require_codec_input(self) -> JobRequest:
+    def require_job_inputs(self) -> JobRequest:
         if self.kind == "codec":
             if not self.input_path:
                 raise ValueError("codec jobs require input_path")
@@ -48,6 +53,21 @@ class JobRequest(BaseModel):
                 raise ValueError("codec jobs require width and height")
             if self.device == "cpu" and self.threads is not None:
                 raise ValueError("threads can only be set for omp or cuda")
+        elif self.kind == "me":
+            if not self.reference_path or not self.current_path:
+                raise ValueError("me jobs require reference_path and current_path")
+            for input_path in (self.reference_path, self.current_path):
+                source_path = (
+                    urlsplit(input_path).path
+                    if input_path.startswith(("http://", "https://"))
+                    else input_path
+                )
+                if Path(source_path).suffix.lower() != ".y4m":
+                    raise ValueError("me jobs require Y4M inputs")
+            if self.device != "cpu":
+                raise ValueError("me jobs currently support only the cpu device")
+            if self.threads is not None:
+                raise ValueError("me jobs do not support the threads option yet")
         return self
 
 
@@ -129,7 +149,11 @@ async def _dispatch_loop(redis: Redis, strategy: Literal["lpt", "mct"]) -> None:
                     continue
                 try:
                     request = JobRequest.model_validate_json(record["request"])
-                    capability = "simulation" if request.kind == "simulation" else "intra"
+                    capability = {
+                        "simulation": "simulation",
+                        "codec": "intra",
+                        "me": "me",
+                    }[request.kind]
                     item = WorkItem(job_id, request.work_units, capability)
                     if any(capability in worker.capabilities for worker in workers):
                         runnable.append((stream_id, job_id, item))

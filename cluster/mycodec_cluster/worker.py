@@ -67,6 +67,37 @@ def _codec_args(
     return args
 
 
+def _me_args(
+    request: JobRequest,
+    executable: str,
+    reference_path: Path,
+    current_path: Path,
+    output_path: Path,
+    timing_path: Path,
+) -> list[str]:
+    if request.kind != "me":
+        raise ValueError("motion-estimation execution requires an me job")
+    for path in (reference_path, current_path):
+        if not path.is_file():
+            raise FileNotFoundError(f"input file is not accessible to this worker: {path}")
+
+    return [
+        executable,
+        "me",
+        "--algo",
+        "fs",
+        "--radius",
+        str(request.radius),
+        "--device",
+        "cpu",
+        "--json",
+        str(timing_path),
+        str(reference_path),
+        str(current_path),
+        str(output_path),
+    ]
+
+
 def _download_input(uri: str, destination: Path) -> Path:
     destination.parent.mkdir(parents=True, exist_ok=True)
     with urlopen(uri, timeout=60) as response, destination.open("wb") as output:
@@ -75,13 +106,17 @@ def _download_input(uri: str, destination: Path) -> Path:
     return destination
 
 
-async def _prepare_input(uri: str, temporary_dir: Path) -> tuple[Path, float | None]:
+async def _prepare_input(
+    uri: str,
+    temporary_dir: Path,
+    name: str = "input",
+) -> tuple[Path, float | None]:
     if uri.startswith(("http://", "https://")):
         started = time.perf_counter()
         local_path = await asyncio.to_thread(
             _download_input,
             uri,
-            temporary_dir / f"input{Path(urlsplit(uri).path).suffix}",
+            temporary_dir / f"{name}{Path(urlsplit(uri).path).suffix}",
         )
         return local_path, time.perf_counter() - started
 
@@ -169,25 +204,59 @@ async def _execute_job(
             result["execution"] = "simulated"
         else:
             if codec_path is None:
-                raise RuntimeError("MYCODEC_PATH must be set for codec jobs")
+                raise RuntimeError("MYCODEC_PATH must be set for codec and me jobs")
             output_dir.mkdir(parents=True, exist_ok=True)
-            output_path = output_dir / f"{job_id}.mjpeg"
             timing_path = output_dir / f"{job_id}.json"
             with tempfile.TemporaryDirectory(prefix=f"mycodec-{job_id}-") as temporary:
-                input_path, transfer_seconds = await _prepare_input(
-                    request.input_path or "",
-                    Path(temporary),
-                )
-                args = _codec_args(request, codec_path, input_path, output_path, timing_path)
+                temporary_dir = Path(temporary)
+                if request.kind == "codec":
+                    output_path = output_dir / f"{job_id}.mjpeg"
+                    input_path, transfer_seconds = await _prepare_input(
+                        request.input_path or "",
+                        temporary_dir,
+                    )
+                    args = _codec_args(
+                        request,
+                        codec_path,
+                        input_path,
+                        output_path,
+                        timing_path,
+                    )
+                else:
+                    output_path = output_dir / f"{job_id}.mv.bin"
+                    reference_path, reference_transfer = await _prepare_input(
+                        request.reference_path or "",
+                        temporary_dir,
+                        "reference",
+                    )
+                    current_path, current_transfer = await _prepare_input(
+                        request.current_path or "",
+                        temporary_dir,
+                        "current",
+                    )
+                    args = _me_args(
+                        request,
+                        codec_path,
+                        reference_path,
+                        current_path,
+                        output_path,
+                        timing_path,
+                    )
                 return_code, stdout, stderr = await _run_codec(args, timeout_seconds)
                 if return_code != 0:
                     raise RuntimeError((stderr or stdout)[-4000:] or f"codec exited {return_code}")
-                result["execution"] = "codec"
+                result["execution"] = "codec" if request.kind == "codec" else "motion_estimation"
                 result["output_path"] = str(output_path.resolve())
                 result["output_bytes"] = output_path.stat().st_size
                 result["stage_timings"] = json.loads(timing_path.read_text(encoding="utf-8"))
-                if transfer_seconds is not None:
-                    result["input_transfer_seconds"] = transfer_seconds
+                if request.kind == "codec":
+                    if transfer_seconds is not None:
+                        result["input_transfer_seconds"] = transfer_seconds
+                else:
+                    if reference_transfer is not None:
+                        result["reference_transfer_seconds"] = reference_transfer
+                    if current_transfer is not None:
+                        result["current_transfer_seconds"] = current_transfer
     except Exception as error:
         error_message = str(error)
 
@@ -279,8 +348,8 @@ def main() -> None:
     parser.add_argument("--speed", type=float, default=1.0, help="calibrated work units per second")
     parser.add_argument(
         "--capabilities",
-        default="simulation,intra",
-        help="comma-separated capabilities: simulation,intra",
+        default="simulation,intra,me",
+        help="comma-separated capabilities: simulation,intra,me",
     )
     parser.add_argument("--output-dir", type=Path, default=Path("worker-output"))
     parser.add_argument("--codec-path", default=os.getenv("MYCODEC_PATH"))
