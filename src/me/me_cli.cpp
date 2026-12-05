@@ -1,5 +1,4 @@
 #include "me/me.hpp"
-#include <algorithm>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
@@ -101,6 +100,9 @@ int run_me(int argc, char** argv) {
 
     me::Stat read{"wczytanie"};
     me::Stat pad{"padding_y"};
+    me::Stat search{"full_search"};
+    me::Stat comp{"kompensacja"};
+    me::Stat resid{"residuum"};
     me::Stat write{"zapis_mv"};
     me::Stat total{"calosc"};
 
@@ -108,7 +110,9 @@ int run_me(int argc, char** argv) {
     Frame curr_frame;
     me::Plane ref;
     me::Plane curr;
-    std::vector<me::MotionVector> mv(static_cast<size_t>(header.mb_cols) * header.mb_rows);
+    me::Plane pred;
+    std::vector<int16_t> res;
+    std::vector<me::MotionVector> mv;
     int frames = 0;
     Timer total_timer;
     while (true) {
@@ -124,7 +128,17 @@ int run_me(int argc, char** argv) {
         me::pad_luma(curr_frame.data.data(), width, height, curr);
         pad.time_ms += t_pad.elapsed_ms();
 
-        std::fill(mv.begin(), mv.end(), me::MotionVector{0, 0, me::kSadUnset});
+        Timer t_search;
+        search.candidates += me::full_search(ref, curr, o.radius, mv);
+        search.time_ms += t_search.elapsed_ms();
+
+        Timer t_comp;
+        me::compensate(ref, mv, pred);
+        comp.time_ms += t_comp.elapsed_ms();
+
+        Timer t_resid;
+        me::residual(curr, pred, res);
+        resid.time_ms += t_resid.elapsed_ms();
 
         Timer t_write;
         out.write(reinterpret_cast<const char*>(mv.data()),
@@ -140,9 +154,10 @@ int run_me(int argc, char** argv) {
     out.close();
     if (!out) return fail("blad zapisu: " + o.output);
     total.time_ms = total_timer.elapsed_ms();
+    total.candidates = search.candidates;
 
     const me::RunInfo info{o.device, width, height, frames, 1};
-    const std::string json = me::stats_json({read, pad, write, total}, info);
+    const std::string json = me::stats_json({read, pad, search, comp, resid, write, total}, info);
     if (o.json_path.empty()) {
         std::cout << json;
     } else {

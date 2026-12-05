@@ -24,11 +24,18 @@ foreach ($name in $sizes.Keys) {
     }
     $expected = 32 + $Frames * [math]::Ceiling($w / 16) * [math]::Ceiling($h / 16) * 8
     $actual = (Get-Item $mv).Length
-    if ($actual -eq $expected) {
-        Write-Host "OK: $name ($actual B)"
+    $cols = [math]::Ceiling($w / 16)
+    $rows = [math]::Ceiling($h / 16)
+    $expectedCand = ($cols * 33 - 32) * ($rows * 33 - 32) * $Frames
+    $json = Get-Content "data\me\${name}.json" -Raw | ConvertFrom-Json
+    $search = $json | Where-Object { $_.etap -eq "full_search" }
+    if ($actual -eq $expected -and $search.kandydaci -eq $expectedCand) {
+        Write-Host "OK: $name ($actual B, $($search.kandydaci) kandydatow, $($search.czas_ms) ms)"
     } else {
-        Write-Host "BLAD: $name (jest $actual B, oczekiwano $expected B)"
+        Write-Host "BLAD: $name (bajty $actual/$expected, kandydaci $($search.kandydaci)/$expectedCand)"
         $failed++
     }
 }
+& ".\build\Release\test_me.exe"
+if ($LASTEXITCODE -ne 0) { $failed++ }
 exit $failed

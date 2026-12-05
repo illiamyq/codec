@@ -53,6 +53,11 @@ void pad_luma(const uint8_t* src, int width, int height, Plane& out);
 MvHeader make_header(int width, int height, int radius, int frames);
 std::string stats_json(const std::vector<Stat>& stats, const RunInfo& info);
 
+uint32_t sad_block(const uint8_t* a, const uint8_t* b, int stride);
+uint64_t full_search(const Plane& ref, const Plane& curr, int radius, std::vector<MotionVector>& mv);
+void compensate(const Plane& ref, const std::vector<MotionVector>& mv, Plane& pred);
+void residual(const Plane& curr, const Plane& pred, std::vector<int16_t>& res);
+
 }
 
 int run_me(int argc, char** argv);

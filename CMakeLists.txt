@@ -31,7 +31,8 @@ add_library(codec_core STATIC
     src/jpeg_writer.cpp
     src/gpu_stages.cu
     src/me/me_cli.cpp
-    src/me/me_io.cpp)
+    src/me/me_io.cpp
+    src/me/me_cpu.cpp)
 target_include_directories(codec_core PUBLIC src)
 target_compile_options(codec_core PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--fmad=false>)
 target_link_libraries(codec_core PUBLIC OpenMP::OpenMP_CXX CUDA::cudart_static)
@@ -47,3 +48,6 @@ target_link_libraries(test_stream PRIVATE codec_core)
 
 add_executable(test_gpu tests/test_gpu.cpp)
 target_link_libraries(test_gpu PRIVATE codec_core)
+
+add_executable(test_me tests/test_me.cpp)
+target_link_libraries(test_me PRIVATE codec_core)
