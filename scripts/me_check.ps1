@@ -1,8 +1,19 @@
-param([int]$Frames = 10)
+param(
+    [int]$Frames = 10,
+    [string]$ExePath
+)
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 New-Item -ItemType Directory -Force data\me | Out-Null
-$exe = ".\build\Release\mycodec.exe"
+if (-not $ExePath) {
+    $ExePath = @(".\build\Release\mycodec.exe", ".\build-ninja\mycodec.exe") |
+        Where-Object { Test-Path $_ } |
+        Select-Object -First 1
+}
+if (-not $ExePath -or -not (Test-Path $ExePath)) {
+    throw "Nie znaleziono mycodec.exe; podaj sciezke przez -ExePath."
+}
+$exe = (Resolve-Path $ExePath).Path
 $sizes = [ordered]@{ "70x50" = "70x50"; "360p" = "640x360"; "720p" = "1280x720"; "1080p" = "1920x1080" }
 $failed = 0
 
