@@ -81,7 +81,7 @@ def _me_args(
         if not path.is_file():
             raise FileNotFoundError(f"input file is not accessible to this worker: {path}")
 
-    return [
+    args = [
         executable,
         "me",
         "--algo",
@@ -89,13 +89,18 @@ def _me_args(
         "--radius",
         str(request.radius),
         "--device",
-        "cpu",
+        request.device,
         "--json",
         str(timing_path),
+    ]
+    if request.threads is not None:
+        args.extend(["--threads", str(request.threads)])
+    args.extend([
         str(reference_path),
         str(current_path),
         str(output_path),
-    ]
+    ])
+    return args
 
 
 def _download_input(uri: str, destination: Path) -> Path:
@@ -349,7 +354,10 @@ def main() -> None:
     parser.add_argument(
         "--capabilities",
         default="simulation,intra,me",
-        help="comma-separated capabilities: simulation,intra,me",
+        help=(
+            "comma-separated capabilities: simulation,intra,me (CPU), "
+            "me-omp,me-cuda"
+        ),
     )
     parser.add_argument("--output-dir", type=Path, default=Path("worker-output"))
     parser.add_argument("--codec-path", default=os.getenv("MYCODEC_PATH"))

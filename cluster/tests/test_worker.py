@@ -5,6 +5,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Literal
 
 import fakeredis.aioredis
 import httpx
@@ -73,7 +74,7 @@ def test_codec_arguments_preserve_paths_with_spaces(tmp_path: Path) -> None:
     }
 
 
-def test_me_job_requires_both_inputs_and_cpu() -> None:
+def test_me_job_validates_inputs_and_device_thread_options() -> None:
     with pytest.raises(ValidationError):
         JobRequest(kind="me", work_units=10, reference_path="ref.y4m")
 
@@ -85,17 +86,45 @@ def test_me_job_requires_both_inputs_and_cpu() -> None:
             current_path="curr.mp4",
         )
 
-    with pytest.raises(ValidationError):
-        JobRequest(
-            kind="me",
-            work_units=10,
-            reference_path="ref.y4m",
-            current_path="curr.y4m",
-            device="cuda",
-        )
+    for device in ("cpu", "cuda"):
+        with pytest.raises(ValidationError):
+            JobRequest(
+                kind="me",
+                work_units=10,
+                reference_path="ref.y4m",
+                current_path="curr.y4m",
+                device=device,
+                threads=2,
+            )
+
+    omp_request = JobRequest(
+        kind="me",
+        work_units=10,
+        reference_path="ref.y4m",
+        current_path="curr.y4m",
+        device="omp",
+        threads=2,
+    )
+    cuda_request = JobRequest(
+        kind="me",
+        work_units=10,
+        reference_path="ref.y4m",
+        current_path="curr.y4m",
+        device="cuda",
+    )
+    assert omp_request.device == "omp"
+    assert cuda_request.device == "cuda"
 
 
-def test_me_arguments_match_new_codec_cli(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("device", "threads"),
+    [("cpu", None), ("omp", 3), ("cuda", None)],
+)
+def test_me_arguments_match_new_codec_cli(
+    tmp_path: Path,
+    device: Literal["cpu", "omp", "cuda"],
+    threads: int | None,
+) -> None:
     reference_path = tmp_path / "reference clip.y4m"
     current_path = tmp_path / "current clip.y4m"
     reference_path.write_bytes(b"")
@@ -108,6 +137,8 @@ def test_me_arguments_match_new_codec_cli(tmp_path: Path) -> None:
         reference_path=str(reference_path),
         current_path=str(current_path),
         radius=24,
+        device=device,
+        threads=threads,
     )
 
     args = _me_args(
@@ -121,6 +152,11 @@ def test_me_arguments_match_new_codec_cli(tmp_path: Path) -> None:
 
     assert args[:2] == ["mycodec.exe", "me"]
     assert args[args.index("--radius") + 1] == "24"
+    assert args[args.index("--device") + 1] == device
+    if threads is not None:
+        assert args[args.index("--threads") + 1] == str(threads)
+    else:
+        assert "--threads" not in args
     assert args[-3:] == [str(reference_path), str(current_path), str(output_path)]
 
 
@@ -368,12 +404,14 @@ def test_dispatcher_retries_after_transient_redis_error(
     asyncio.run(scenario())
 
 
-def test_dispatcher_routes_me_jobs_to_capable_workers() -> None:
+def test_dispatcher_routes_me_jobs_to_workers_with_matching_devices() -> None:
     async def scenario() -> None:
         redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
         for worker_id, capabilities in (
             ("worker-intra", ["intra"]),
-            ("worker-me", ["me"]),
+            ("worker-cpu", ["me"]),
+            ("worker-omp", ["me-omp"]),
+            ("worker-cuda", ["me-cuda"]),
         ):
             await redis.sadd(WORKERS_SET, worker_id)
             await redis.hset(
@@ -385,30 +423,40 @@ def test_dispatcher_routes_me_jobs_to_capable_workers() -> None:
                     "capabilities": json.dumps(capabilities),
                 },
             )
-        request = JobRequest(
-            kind="me",
-            work_units=1,
-            reference_path="reference.y4m",
-            current_path="current.y4m",
-        )
-        await redis.hset(
-            f"{JOB_PREFIX}me-dispatch",
-            mapping={
-                "request": request.model_dump_json(),
-                "status": "queued",
-                "work_units": 1,
-            },
-        )
-        await redis.xadd(PENDING_STREAM, {"job_id": "me-dispatch"})
+        expected_workers: dict[Literal["cpu", "omp", "cuda"], str] = {
+            "cpu": "worker-cpu",
+            "omp": "worker-omp",
+            "cuda": "worker-cuda",
+        }
+        for device, worker_id in expected_workers.items():
+            request = JobRequest(
+                kind="me",
+                work_units=1,
+                reference_path="reference.y4m",
+                current_path="current.y4m",
+                device=device,
+            )
+            job_id = f"me-dispatch-{device}"
+            await redis.hset(
+                f"{JOB_PREFIX}{job_id}",
+                mapping={
+                    "request": request.model_dump_json(),
+                    "status": "queued",
+                    "work_units": 1,
+                },
+            )
+            await redis.xadd(PENDING_STREAM, {"job_id": job_id})
         dispatcher = asyncio.create_task(_dispatch_loop(redis, "mct"))
         try:
-            for _ in range(100):
-                job = await redis.hgetall(f"{JOB_PREFIX}me-dispatch")
-                if job.get("status") == "assigned":
-                    break
-                await asyncio.sleep(0.01)
-            assert job["status"] == "assigned"
-            assert job["worker_id"] == "worker-me"
+            for device, worker_id in expected_workers.items():
+                job_id = f"me-dispatch-{device}"
+                for _ in range(100):
+                    job = await redis.hgetall(f"{JOB_PREFIX}{job_id}")
+                    if job.get("status") == "assigned":
+                        break
+                    await asyncio.sleep(0.01)
+                assert job["status"] == "assigned"
+                assert job["worker_id"] == worker_id
         finally:
             dispatcher.cancel()
             with pytest.raises(asyncio.CancelledError):

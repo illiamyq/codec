@@ -64,10 +64,8 @@ class JobRequest(BaseModel):
                 )
                 if Path(source_path).suffix.lower() != ".y4m":
                     raise ValueError("me jobs require Y4M inputs")
-            if self.device != "cpu":
-                raise ValueError("me jobs currently support only the cpu device")
-            if self.threads is not None:
-                raise ValueError("me jobs do not support the threads option yet")
+            if self.device != "omp" and self.threads is not None:
+                raise ValueError("threads can only be set for omp motion-estimation jobs")
         return self
 
 
@@ -88,6 +86,12 @@ def _decode_text(value: object) -> str:
     return value.decode() if isinstance(value, bytes) else str(value)
 
 
+def _job_capability(request: JobRequest) -> str:
+    if request.kind == "me":
+        return f"me-{request.device}"
+    return {"simulation": "simulation", "codec": "intra"}[request.kind]
+
+
 async def _active_workers(redis: Redis) -> list[Worker]:
     now = time.time()
     workers: list[Worker] = []
@@ -98,13 +102,15 @@ async def _active_workers(redis: Redis) -> list[Worker]:
         try:
             if now - float(metadata["last_seen"]) > HEARTBEAT_TTL_SECONDS:
                 continue
-            capabilities = frozenset(json.loads(metadata["capabilities"]))
+            capabilities = set(json.loads(metadata["capabilities"]))
+            if "me" in capabilities:
+                capabilities.add("me-cpu")
             workers.append(
                 Worker(
                     worker_id=worker_id,
                     speed=float(metadata["speed"]),
                     assigned_work=float(metadata.get("assigned_work", "0")),
-                    capabilities=capabilities,
+                    capabilities=frozenset(capabilities),
                 )
             )
         except (KeyError, TypeError, ValueError, json.JSONDecodeError):
@@ -149,11 +155,7 @@ async def _dispatch_loop(redis: Redis, strategy: Literal["lpt", "mct"]) -> None:
                     continue
                 try:
                     request = JobRequest.model_validate_json(record["request"])
-                    capability = {
-                        "simulation": "simulation",
-                        "codec": "intra",
-                        "me": "me",
-                    }[request.kind]
+                    capability = _job_capability(request)
                     item = WorkItem(job_id, request.work_units, capability)
                     if any(capability in worker.capabilities for worker in workers):
                         runnable.append((stream_id, job_id, item))
