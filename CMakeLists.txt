@@ -33,7 +33,8 @@ add_library(codec_core STATIC
     src/me/me_cli.cpp
     src/me/me_io.cpp
     src/me/me_cpu.cpp
-    src/me/me_metrics.cpp)
+    src/me/me_metrics.cpp
+    src/me/me_gpu.cu)
 if(MSVC)
     set_source_files_properties(src/me/me_cpu.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2;/Qvec-report:2")
 else()
@@ -57,3 +58,6 @@ target_link_libraries(test_gpu PRIVATE codec_core)
 
 add_executable(test_me tests/test_me.cpp)
 target_link_libraries(test_me PRIVATE codec_core)
+
+add_executable(test_me_gpu tests/test_me_gpu.cpp)
+target_link_libraries(test_me_gpu PRIVATE codec_core)

@@ -1,5 +1,4 @@
 #include "me/me.hpp"
-#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <immintrin.h>
@@ -74,20 +73,14 @@ struct SadAvx2 {
     }
 };
 
-uint64_t candidate_key(uint32_t sad, int dx, int dy) {
-    const uint64_t length = static_cast<uint64_t>(std::abs(dx) + std::abs(dy));
-    return (static_cast<uint64_t>(sad) << 32) | (length << 20) |
-           (static_cast<uint64_t>(dy + 512) << 10) | static_cast<uint64_t>(dx + 512);
-}
-
 template <class Sad>
 uint64_t search_block(const Plane& ref, const Plane& curr, int bx, int by, int radius, MotionVector& out) {
     MotionVector best{};
     const int stride = curr.width;
-    const int dx_min = std::max(-radius, -bx);
-    const int dx_max = std::min(radius, ref.width - kBlock - bx);
-    const int dy_min = std::max(-radius, -by);
-    const int dy_max = std::min(radius, ref.height - kBlock - by);
+    const int dx_min = window_min(bx, radius);
+    const int dx_max = window_max(bx, ref.width, radius);
+    const int dy_min = window_min(by, radius);
+    const int dy_max = window_max(by, ref.height, radius);
     const uint8_t* block = curr.data.data() + static_cast<size_t>(by) * stride + bx;
     uint64_t best_key = ~0ull;
     for (int dy = dy_min; dy <= dy_max; dy++) {

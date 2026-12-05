@@ -1,7 +1,9 @@
 #include "me/me.hpp"
+#include "me/me_gpu.hpp"
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <omp.h>
 #include "timing.hpp"
 #include "video_io.hpp"
@@ -84,11 +86,11 @@ bool parse(int argc, char** argv, MeOptions& o, std::string& error) {
         error = "--algo: na razie tylko fs";
         return false;
     }
-    if (o.device != "cpu" && o.device != "omp") {
-        error = "--device: na razie tylko cpu albo omp";
+    if (o.device != "cpu" && o.device != "omp" && o.device != "cuda") {
+        error = "--device musi byc: cpu, omp albo cuda";
         return false;
     }
-    if (o.device == "cpu" && o.threads != 0) {
+    if (o.device != "omp" && o.threads != 0) {
         error = "--threads dotyczy tylko --device omp";
         return false;
     }
@@ -138,7 +140,10 @@ int run_me(int argc, char** argv) {
 
     me::Stat read{"wczytanie"};
     me::Stat pad{"padding_y"};
+    me::Stat init{"gpu_init"};
+    me::Stat h2d{"h2d"};
     me::Stat search{"full_search"};
+    me::Stat d2h{"d2h"};
     me::Stat comp{"kompensacja"};
     me::Stat resid{"residuum"};
     me::Stat quality{"psnr"};
@@ -172,6 +177,18 @@ int run_me(int argc, char** argv) {
     std::vector<int16_t> res;
     std::vector<me::MotionVector> mv;
     int frames = 0;
+    const bool cuda = o.device == "cuda";
+    std::unique_ptr<me::GpuSearch> gpu;
+    if (cuda) {
+        Timer t_init;
+        try {
+            gpu = std::make_unique<me::GpuSearch>(static_cast<int>(header.mb_cols) * me::kBlock,
+                                                  static_cast<int>(header.mb_rows) * me::kBlock, o.radius);
+        } catch (const std::exception& e) {
+            return fail(std::string("blad CUDA: ") + e.what());
+        }
+        init.time_ms = t_init.elapsed_ms();
+    }
     Timer total_timer;
     while (true) {
         Timer t_read;
@@ -186,9 +203,21 @@ int run_me(int argc, char** argv) {
         me::pad_luma(curr_frame.data.data(), width, height, curr);
         pad.time_ms += t_pad.elapsed_ms();
 
-        Timer t_search;
-        search.candidates += me::full_search(ref, curr, o.radius, mv, threads, simd);
-        search.time_ms += t_search.elapsed_ms();
+        if (cuda) {
+            try {
+                const me::GpuStageTimes t = gpu->run(ref, curr, mv);
+                h2d.time_ms += t.h2d;
+                search.time_ms += t.search;
+                d2h.time_ms += t.d2h;
+            } catch (const std::exception& e) {
+                return fail(std::string("blad CUDA: ") + e.what());
+            }
+            search.candidates += me::candidate_count(curr.width, curr.height, o.radius);
+        } else {
+            Timer t_search;
+            search.candidates += me::full_search(ref, curr, o.radius, mv, threads, simd);
+            search.time_ms += t_search.elapsed_ms();
+        }
 
         Timer t_comp;
         me::compensate(ref, mv, pred);
@@ -244,8 +273,12 @@ int run_me(int argc, char** argv) {
     baseline.psnr_y = me::psnr_from_sse(sse_zero, pixels);
     total.psnr_y = quality.psnr_y;
 
-    const me::RunInfo info{o.device, width, height, frames, threads, o.simd};
-    const std::string json = me::stats_json({read, pad, search, comp, resid, quality, baseline, preview, write, total}, info);
+    const me::RunInfo info{o.device, width, height, frames, cuda ? 0 : threads, cuda ? "brak" : o.simd};
+    std::vector<me::Stat> stats{read, pad};
+    if (cuda) stats.insert(stats.end(), {init, h2d, search, d2h});
+    else stats.push_back(search);
+    stats.insert(stats.end(), {comp, resid, quality, baseline, preview, write, total});
+    const std::string json = me::stats_json(stats, info);
     if (o.json_path.empty()) {
         std::cout << json;
     } else {

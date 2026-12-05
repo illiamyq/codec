@@ -3,18 +3,9 @@
 #include <ostream>
 #include <string>
 #include <vector>
+#include "me/me_common.hpp"
 
 namespace me {
-
-constexpr int kBlock = 16;
-constexpr uint32_t kSadUnset = 0xFFFFFFFFu;
-
-struct MotionVector {
-    int16_t dx;
-    int16_t dy;
-    uint32_t sad;
-};
-static_assert(sizeof(MotionVector) == 8, "MotionVector");
 
 struct MvHeader {
     char magic[4];
