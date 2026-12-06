@@ -38,6 +38,14 @@ class GopInput:
     current_path: Path
 
 
+@dataclass(frozen=True)
+class SequenceGop:
+    index: int
+    start_frame: int
+    frame_count: int
+    input_path: Path
+
+
 def _read_y4m_info(path: Path) -> Y4MInfo:
     if path.suffix.lower() != ".y4m":
         raise ValueError(f"input must be a .y4m file: {path}")
@@ -214,6 +222,70 @@ def split_y4m_pair(
     return run_dir, gops
 
 
+def split_y4m_sequence(
+    input_path: Path,
+    shared_dir: Path,
+    gop_frames: int,
+) -> tuple[Path, list[SequenceGop]]:
+    if gop_frames < 1:
+        raise ValueError("GOP frame count must be at least 1")
+    if not input_path.is_file():
+        raise FileNotFoundError(f"Y4M input not found: {input_path}")
+
+    info = _read_y4m_info(input_path)
+    if info.chroma not in {"420", "420jpeg", "420mpeg2", "420paldv"}:
+        raise ValueError("P-frame GOP splitting supports Y4M 4:2:0 only")
+
+    run_dir = shared_dir.resolve() / f"pframe-gop-{uuid.uuid4().hex}"
+    run_dir.mkdir(parents=True, exist_ok=False)
+    gops: list[SequenceGop] = []
+    output = None
+    frame_count = 0
+    total_frames = 0
+
+    def close_gop() -> None:
+        nonlocal output, frame_count
+        if output is None:
+            return
+        output.close()
+        gops.append(
+            SequenceGop(
+                index=len(gops),
+                start_frame=total_frames - frame_count,
+                frame_count=frame_count,
+                input_path=run_dir / f"gop-{len(gops):05d}.y4m",
+            )
+        )
+        output = None
+        frame_count = 0
+
+    try:
+        with input_path.open("rb") as source:
+            source.readline()
+            while True:
+                frame = _read_y4m_frame(source, info.frame_bytes, input_path)
+                if frame is None:
+                    break
+                if output is None:
+                    output = (run_dir / f"gop-{len(gops):05d}.y4m").open("wb")
+                    output.write(info.header)
+                output.write(frame[0])
+                output.write(frame[1])
+                frame_count += 1
+                total_frames += 1
+                if frame_count == gop_frames:
+                    close_gop()
+    finally:
+        if output is not None:
+            output.close()
+
+    if total_frames == 0:
+        raise ValueError("Y4M input contains no frames")
+    if frame_count:
+        close_gop()
+    return run_dir, gops
+
+
 def estimate_me_work_units(width: int, height: int, frames: int, radius: int) -> float:
     if min(width, height, frames, radius) <= 0:
         raise ValueError("dimensions, frame count, and radius must be positive")
@@ -228,6 +300,18 @@ def estimate_me_work_units(width: int, height: int, frames: int, radius: int) ->
         for position in range(0, padded_height, ME_BLOCK)
     )
     return float(frames * horizontal_candidates * vertical_candidates * ME_BLOCK**2)
+
+
+def estimate_pframe_work_units(width: int, height: int, frames: int, radius: int) -> float:
+    if min(width, height, frames, radius) <= 0:
+        raise ValueError("dimensions, frame count, and radius must be positive")
+    intra_and_reconstruction = frames * width * height
+    motion_search = (
+        estimate_me_work_units(width, height, frames - 1, radius)
+        if frames > 1
+        else 0.0
+    )
+    return float(intra_and_reconstruction + motion_search)
 
 
 def merge_motion_vectors(input_paths: list[Path], output_path: Path) -> int:
@@ -277,9 +361,8 @@ def merge_motion_vectors(input_paths: list[Path], output_path: Path) -> int:
         raise ValueError("no valid motion-vector headers found")
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path_resolved = output_path.resolve()
     magic, version, block, width, height, columns, rows, radius = expected_header
-    with output_path_resolved.open("wb") as output:
+    with output_resolved.open("wb") as output:
         output.write(
             MV_HEADER.pack(
                 magic,

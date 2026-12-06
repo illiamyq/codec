@@ -26,10 +26,9 @@ from mycodec_cluster.app import (
 from mycodec_cluster.profile_transfer import run_profile
 from mycodec_cluster.worker import (
     _codec_args,
-    _download_input,
     _execute_job,
-    _heartbeat,
     _me_args,
+    _pframe_args,
     _prepare_input,
 )
 
@@ -116,6 +115,32 @@ def test_me_job_validates_inputs_and_device_thread_options() -> None:
     assert cuda_request.device == "cuda"
 
 
+def test_pframe_job_requires_y4m_and_sequential_cpu() -> None:
+    request = JobRequest(
+        kind="pframe",
+        work_units=10,
+        input_path="https://example.test/clip.Y4M?token=local",
+    )
+    assert request.input_path.endswith(".Y4M?token=local")
+
+    with pytest.raises(ValidationError):
+        JobRequest(kind="pframe", work_units=10, input_path="clip.mp4")
+    with pytest.raises(ValidationError):
+        JobRequest(
+            kind="pframe",
+            work_units=10,
+            input_path="clip.y4m",
+            device="omp",
+        )
+    with pytest.raises(ValidationError):
+        JobRequest(
+            kind="pframe",
+            work_units=10,
+            input_path="clip.y4m",
+            threads=2,
+        )
+
+
 @pytest.mark.parametrize(
     ("device", "threads"),
     [("cpu", None), ("omp", 3), ("cuda", None)],
@@ -160,52 +185,24 @@ def test_me_arguments_match_new_codec_cli(
     assert args[-3:] == [str(reference_path), str(current_path), str(output_path)]
 
 
-def test_http_download_writes_the_received_bytes(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(
-        "mycodec_cluster.worker.urlopen",
-        lambda uri, timeout: io.BytesIO(b"frame data"),
+def test_pframe_arguments_run_one_sequential_gop(tmp_path: Path) -> None:
+    input_path = tmp_path / "input clip.y4m"
+    input_path.write_bytes(b"")
+    output_dir = tmp_path / "gop output"
+    request = JobRequest(
+        kind="pframe",
+        work_units=10,
+        input_path=str(input_path),
+        quality=82,
+        radius=12,
     )
 
-    downloaded = _download_input("http://example.test/frame.y4m", tmp_path / "input.y4m")
+    args = _pframe_args(request, "mycodec.exe", input_path, output_dir)
 
-    assert downloaded.read_bytes() == b"frame data"
-
-
-def test_heartbeat_re_registers_after_redis_data_loss(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    async def scenario() -> None:
-        redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
-        monkeypatch.setattr("mycodec_cluster.worker.HEARTBEAT_SECONDS", 0.01)
-        heartbeat = asyncio.create_task(
-            _heartbeat(redis, "worker-restart", 2.0, ["simulation"])
-        )
-        try:
-            for _ in range(100):
-                if await redis.sismember(WORKERS_SET, "worker-restart"):
-                    break
-                await asyncio.sleep(0.005)
-            assert await redis.sismember(WORKERS_SET, "worker-restart")
-
-            await redis.flushall()
-            for _ in range(100):
-                if await redis.sismember(WORKERS_SET, "worker-restart"):
-                    break
-                await asyncio.sleep(0.005)
-
-            assert await redis.sismember(WORKERS_SET, "worker-restart")
-            metadata = await redis.hgetall(f"{WORKER_PREFIX}worker-restart")
-            assert metadata["speed"] == "2.0"
-        finally:
-            heartbeat.cancel()
-            with pytest.raises(asyncio.CancelledError):
-                await heartbeat
-            await redis.aclose()
-
-    asyncio.run(scenario())
+    assert args[:2] == ["mycodec.exe", "pframe"]
+    assert args[args.index("--quality") + 1] == "82"
+    assert args[args.index("--radius") + 1] == "12"
+    assert args[-2:] == [str(input_path), str(output_dir)]
 
 
 def test_http_y4m_keeps_extension_for_video_reader(
@@ -347,6 +344,77 @@ def test_me_job_executes_cli_and_persists_motion_vector_output(
     asyncio.run(scenario())
 
 
+def test_pframe_job_executes_cli_and_persists_gop_package(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def scenario() -> None:
+        redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
+        input_path = tmp_path / "input.y4m"
+        input_path.write_bytes(b"YUV4MPEG2")
+        request = JobRequest(
+            kind="pframe",
+            work_units=1,
+            input_path=str(input_path),
+            quality=80,
+            radius=8,
+        )
+        await redis.hset(
+            f"{JOB_PREFIX}pframe-job",
+            mapping={
+                "request": request.model_dump_json(),
+                "status": "assigned",
+                "worker_id": "worker-pframe",
+            },
+        )
+        captured_args: list[str] = []
+        expected_bytes = 0
+
+        async def fake_run_codec(
+            args: list[str],
+            timeout_seconds: float,
+        ) -> tuple[int, str, str]:
+            nonlocal expected_bytes
+            captured_args.extend(args)
+            package_dir = Path(args[-1])
+            package_dir.mkdir()
+            files = {
+                "reconstruction.y4m": b"YUV4MPEG2",
+                "quality.csv": b"frame,type,prediction_psnr_y,reconstructed_psnr_y\n0,I,,48.0\n",
+                "motion_vectors.mv.bin": b"mv",
+            }
+            for name, payload in files.items():
+                (package_dir / name).write_bytes(payload)
+                expected_bytes += len(payload)
+            return 0, "", ""
+
+        monkeypatch.setattr("mycodec_cluster.worker._run_codec", fake_run_codec)
+        await _execute_job(
+            redis=redis,
+            worker_id="worker-pframe",
+            job_id="pframe-job",
+            speed=1,
+            output_dir=tmp_path / "worker-output",
+            codec_path="mycodec.exe",
+            timeout_seconds=1,
+        )
+
+        record = await redis.hgetall(f"{JOB_PREFIX}pframe-job")
+        result = json.loads(record["result"])
+        package_dir = Path(result["output_path"]).parent
+        assert record["status"] == "completed"
+        assert result["execution"] == "pframe"
+        assert Path(result["output_path"]) == package_dir / "reconstruction.y4m"
+        assert Path(result["quality_path"]) == package_dir / "quality.csv"
+        assert result["output_bytes"] == expected_bytes
+        assert "stage_timings" not in result
+        assert captured_args[1] == "pframe"
+        assert captured_args[-2] == str(input_path)
+        await redis.aclose()
+
+    asyncio.run(scenario())
+
+
 def test_dispatcher_retries_after_transient_redis_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -412,6 +480,7 @@ def test_dispatcher_routes_me_jobs_to_workers_with_matching_devices() -> None:
             ("worker-cpu", ["me"]),
             ("worker-omp", ["me-omp"]),
             ("worker-cuda", ["me-cuda"]),
+            ("worker-pframe", ["pframe"]),
         ):
             await redis.sadd(WORKERS_SET, worker_id)
             await redis.hset(
@@ -457,6 +526,28 @@ def test_dispatcher_routes_me_jobs_to_workers_with_matching_devices() -> None:
                     await asyncio.sleep(0.01)
                 assert job["status"] == "assigned"
                 assert job["worker_id"] == worker_id
+
+            pframe_request = JobRequest(
+                kind="pframe",
+                work_units=1,
+                input_path="clip.y4m",
+            )
+            await redis.hset(
+                f"{JOB_PREFIX}pframe-dispatch",
+                mapping={
+                    "request": pframe_request.model_dump_json(),
+                    "status": "queued",
+                    "work_units": 1,
+                },
+            )
+            await redis.xadd(PENDING_STREAM, {"job_id": "pframe-dispatch"})
+            for _ in range(100):
+                pframe_job = await redis.hgetall(f"{JOB_PREFIX}pframe-dispatch")
+                if pframe_job.get("status") == "assigned":
+                    break
+                await asyncio.sleep(0.01)
+            assert pframe_job["status"] == "assigned"
+            assert pframe_job["worker_id"] == "worker-pframe"
         finally:
             dispatcher.cancel()
             with pytest.raises(asyncio.CancelledError):

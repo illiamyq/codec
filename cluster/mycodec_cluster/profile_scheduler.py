@@ -28,15 +28,14 @@ def run_profile(repeats: int, output: Path) -> list[dict[str, float | int | str]
 
     for strategy in ("mct", "lpt"):
         elapsed_ms: list[float] = []
-        makespan_seconds = 0.0
         for _ in range(repeats):
             started = time.perf_counter()
             assignments = schedule(jobs, list(WORKERS), strategy)
             elapsed_ms.append((time.perf_counter() - started) * 1000)
-            makespan_seconds = max(
-                assignment.predicted_finish_seconds for assignment in assignments
-            )
 
+        makespan_seconds = max(
+            assignment.predicted_finish_seconds for assignment in assignments
+        )
         ordered = sorted(elapsed_ms)
         q1 = statistics.quantiles(ordered, n=4, method="inclusive")[0] if repeats > 1 else ordered[0]
         q3 = statistics.quantiles(ordered, n=4, method="inclusive")[2] if repeats > 1 else ordered[0]

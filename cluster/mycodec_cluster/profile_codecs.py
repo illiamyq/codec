@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import hashlib
 import json
 import os
 import shutil
@@ -26,14 +25,9 @@ RUN_FIELDS = (
     "command",
     "stage_timings",
     "error",
-    "input_sha256",
     "input_bytes",
     "width",
     "height",
-    "git_commit",
-    "git_dirty",
-    "mycodec_sha256",
-    "ffmpeg_version",
 )
 SUMMARY_FIELDS = (
     "encoder",
@@ -77,70 +71,11 @@ def _read_y4m_dimensions(input_path: Path) -> tuple[int, int]:
     return width, height
 
 
-def _file_sha256(path: Path) -> tuple[int, str]:
-    digest = hashlib.sha256()
-    size = 0
-    with path.open("rb") as source:
-        while chunk := source.read(1024 * 1024):
-            size += len(chunk)
-            digest.update(chunk)
-    return size, digest.hexdigest()
-
-
-def _git_version() -> tuple[str, bool]:
-    commit = subprocess.run(
-        ["git", "-C", str(REPO_ROOT), "rev-parse", "--short", "HEAD"],
-        check=True,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-    ).stdout.strip()
-    status = subprocess.run(
-        ["git", "-C", str(REPO_ROOT), "status", "--porcelain"],
-        check=True,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-    ).stdout
-    return commit, bool(status.strip())
-
-
-def _ffmpeg_info(ffmpeg: str, encoders: list[str]) -> tuple[str, str]:
+def _find_ffmpeg(ffmpeg: str) -> str:
     executable = shutil.which(ffmpeg)
     if executable is None:
         raise FileNotFoundError(f"FFmpeg executable not found: {ffmpeg}")
-
-    version = subprocess.run(
-        [executable, "-version"],
-        check=True,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    ).stdout.splitlines()[0]
-    required = set()
-    if "x264" in encoders:
-        required.add("libx264")
-    if "nvenc" in encoders:
-        required.add("h264_nvenc")
-    if required:
-        listing = subprocess.run(
-            [executable, "-hide_banner", "-encoders"],
-            check=True,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-        )
-        available = {
-            parts[1]
-            for line in (listing.stdout + listing.stderr).splitlines()
-            if len(parts := line.split()) >= 2
-        }
-        missing = sorted(required - available)
-        if missing:
-            raise RuntimeError(f"FFmpeg is missing requested encoder(s): {', '.join(missing)}")
-    return executable, version
+    return executable
 
 
 def _quality_config(
@@ -293,16 +228,12 @@ def run_profile(
         mycodec = mycodec.resolve(strict=True)
         if not mycodec.is_file():
             raise FileNotFoundError(f"mycodec executable not found: {mycodec}")
-        mycodec_hash = _file_sha256(mycodec)[1]
-    else:
-        mycodec_hash = ""
 
     selected_ffmpeg = any(encoder in ("x264", "nvenc") for encoder in encoders)
-    ffmpeg_executable, ffmpeg_version = (
-        _ffmpeg_info(ffmpeg, encoders) if selected_ffmpeg else ("", "")
+    ffmpeg_executable = (
+        _find_ffmpeg(ffmpeg) if selected_ffmpeg else ""
     )
-    input_bytes, input_hash = _file_sha256(input_path)
-    git_commit, git_dirty = _git_version()
+    input_bytes = input_path.stat().st_size
     run_id = f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:8]}"
     artifact_dir = artifact_dir.resolve() / run_id
     output_csv = output_csv.resolve()
@@ -376,14 +307,9 @@ def run_profile(
                     if stage_timings
                     else "",
                     "error": error_message,
-                    "input_sha256": input_hash,
                     "input_bytes": input_bytes,
                     "width": width,
                     "height": height,
-                    "git_commit": git_commit,
-                    "git_dirty": git_dirty,
-                    "mycodec_sha256": mycodec_hash,
-                    "ffmpeg_version": ffmpeg_version,
                 }
             )
 

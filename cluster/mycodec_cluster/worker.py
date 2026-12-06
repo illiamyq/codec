@@ -40,8 +40,6 @@ def _codec_args(
 ) -> list[str]:
     if request.kind != "codec":
         raise ValueError("codec execution requires a codec job with input_path")
-    if not input_path.is_file():
-        raise FileNotFoundError(f"input file is not accessible to this worker: {input_path}")
 
     args = [
         executable,
@@ -77,9 +75,6 @@ def _me_args(
 ) -> list[str]:
     if request.kind != "me":
         raise ValueError("motion-estimation execution requires an me job")
-    for path in (reference_path, current_path):
-        if not path.is_file():
-            raise FileNotFoundError(f"input file is not accessible to this worker: {path}")
 
     args = [
         executable,
@@ -101,6 +96,27 @@ def _me_args(
         str(output_path),
     ])
     return args
+
+
+def _pframe_args(
+    request: JobRequest,
+    executable: str,
+    input_path: Path,
+    output_dir: Path,
+) -> list[str]:
+    if request.kind != "pframe" or not request.input_path:
+        raise ValueError("P-frame execution requires a pframe job with input_path")
+
+    return [
+        executable,
+        "pframe",
+        "--quality",
+        str(request.quality),
+        "--radius",
+        str(request.radius),
+        str(input_path),
+        str(output_dir),
+    ]
 
 
 def _download_input(uri: str, destination: Path) -> Path:
@@ -209,11 +225,14 @@ async def _execute_job(
             result["execution"] = "simulated"
         else:
             if codec_path is None:
-                raise RuntimeError("MYCODEC_PATH must be set for codec and me jobs")
+                raise RuntimeError("MYCODEC_PATH must be set for codec, me, and pframe jobs")
             output_dir.mkdir(parents=True, exist_ok=True)
             timing_path = output_dir / f"{job_id}.json"
             with tempfile.TemporaryDirectory(prefix=f"mycodec-{job_id}-") as temporary:
                 temporary_dir = Path(temporary)
+                transfer_seconds: float | None = None
+                reference_transfer: float | None = None
+                current_transfer: float | None = None
                 if request.kind == "codec":
                     output_path = output_dir / f"{job_id}.mjpeg"
                     input_path, transfer_seconds = await _prepare_input(
@@ -227,7 +246,7 @@ async def _execute_job(
                         output_path,
                         timing_path,
                     )
-                else:
+                elif request.kind == "me":
                     output_path = output_dir / f"{job_id}.mv.bin"
                     reference_path, reference_transfer = await _prepare_input(
                         request.reference_path or "",
@@ -247,17 +266,49 @@ async def _execute_job(
                         output_path,
                         timing_path,
                     )
+                else:
+                    output_path = output_dir / f"{job_id}.pframe"
+                    input_path, transfer_seconds = await _prepare_input(
+                        request.input_path or "",
+                        temporary_dir,
+                    )
+                    args = _pframe_args(
+                        request,
+                        codec_path,
+                        input_path,
+                        output_path,
+                    )
                 return_code, stdout, stderr = await _run_codec(args, timeout_seconds)
                 if return_code != 0:
                     raise RuntimeError((stderr or stdout)[-4000:] or f"codec exited {return_code}")
-                result["execution"] = "codec" if request.kind == "codec" else "motion_estimation"
-                result["output_path"] = str(output_path.resolve())
-                result["output_bytes"] = output_path.stat().st_size
-                result["stage_timings"] = json.loads(timing_path.read_text(encoding="utf-8"))
+                result["execution"] = {
+                    "codec": "codec",
+                    "me": "motion_estimation",
+                    "pframe": "pframe",
+                }[request.kind]
+                if request.kind == "pframe":
+                    reconstruction_path = output_path / "reconstruction.y4m"
+                    quality_path = output_path / "quality.csv"
+                    motion_vectors_path = output_path / "motion_vectors.mv.bin"
+                    if not all(path.is_file() for path in (
+                        reconstruction_path,
+                        quality_path,
+                        motion_vectors_path,
+                    )):
+                        raise RuntimeError("P-frame command did not produce all GOP outputs")
+                    result["output_path"] = str(reconstruction_path.resolve())
+                    result["quality_path"] = str(quality_path.resolve())
+                    result["output_bytes"] = sum(
+                        file.stat().st_size for file in output_path.rglob("*") if file.is_file()
+                    )
+                else:
+                    result["output_path"] = str(output_path.resolve())
+                    result["output_bytes"] = output_path.stat().st_size
+                    result["stage_timings"] = json.loads(timing_path.read_text(encoding="utf-8"))
                 if request.kind == "codec":
                     if transfer_seconds is not None:
                         result["input_transfer_seconds"] = transfer_seconds
-                else:
+                elif request.kind == "me":
                     if reference_transfer is not None:
                         result["reference_transfer_seconds"] = reference_transfer
                     if current_transfer is not None:
@@ -353,9 +404,9 @@ def main() -> None:
     parser.add_argument("--speed", type=float, default=1.0, help="calibrated work units per second")
     parser.add_argument(
         "--capabilities",
-        default="simulation,intra,me",
+        default="simulation,intra,me,pframe",
         help=(
-            "comma-separated capabilities: simulation,intra,me (CPU), "
+            "comma-separated capabilities: simulation,intra,me (CPU),pframe, "
             "me-omp,me-cuda"
         ),
     )

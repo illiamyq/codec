@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 class JobRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal["simulation", "codec", "me"]
+    kind: Literal["simulation", "codec", "me", "pframe"]
     work_units: float = Field(gt=0, allow_inf_nan=False)
     input_path: str | None = None
     reference_path: str | None = None
@@ -56,22 +56,28 @@ class JobRequest(BaseModel):
         elif self.kind == "me":
             if not self.reference_path or not self.current_path:
                 raise ValueError("me jobs require reference_path and current_path")
-            for input_path in (self.reference_path, self.current_path):
-                source_path = (
-                    urlsplit(input_path).path
-                    if input_path.startswith(("http://", "https://"))
-                    else input_path
-                )
-                if Path(source_path).suffix.lower() != ".y4m":
-                    raise ValueError("me jobs require Y4M inputs")
+            if not all(_is_y4m_input(path) for path in (self.reference_path, self.current_path)):
+                raise ValueError("me jobs require Y4M inputs")
             if self.device != "omp" and self.threads is not None:
                 raise ValueError("threads can only be set for omp motion-estimation jobs")
+        elif self.kind == "pframe":
+            if not self.input_path:
+                raise ValueError("pframe jobs require input_path")
+            if not _is_y4m_input(self.input_path):
+                raise ValueError("pframe jobs require a Y4M input")
+            if self.device != "cpu" or self.threads is not None:
+                raise ValueError("pframe jobs currently support sequential CPU execution only")
         return self
 
 
 class JobAccepted(BaseModel):
     job_id: str
     status: Literal["queued"]
+
+
+def _is_y4m_input(path: str) -> bool:
+    source_path = urlsplit(path).path if path.startswith(("http://", "https://")) else path
+    return Path(source_path).suffix.lower() == ".y4m"
 
 
 def _decode_hash(values: dict[object, object]) -> dict[str, str]:
@@ -89,7 +95,11 @@ def _decode_text(value: object) -> str:
 def _job_capability(request: JobRequest) -> str:
     if request.kind == "me":
         return f"me-{request.device}"
-    return {"simulation": "simulation", "codec": "intra"}[request.kind]
+    return {
+        "simulation": "simulation",
+        "codec": "intra",
+        "pframe": "pframe",
+    }[request.kind]
 
 
 async def _active_workers(redis: Redis) -> list[Worker]:

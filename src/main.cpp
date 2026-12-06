@@ -16,6 +16,7 @@
 #include "timing.hpp"
 #include "video_io.hpp"
 #include "me/me.hpp"
+#include "pframe_cli.hpp"
 
 namespace {
 
@@ -35,6 +36,9 @@ StageRecord make_record(const std::string& name, const VideoInfo& info, const st
 int main(int argc, char** argv) {
     if (argc >= 2 && std::string(argv[1]) == "me") {
         return run_me(argc, argv);
+    }
+    if (argc >= 2 && std::string(argv[1]) == "pframe") {
+        return run_pframe(argc, argv);
     }
     Options opts;
     std::string error;

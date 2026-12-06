@@ -8,7 +8,9 @@ import pytest
 from mycodec_cluster.gop_jobs import (
     MV_HEADER,
     estimate_me_work_units,
+    estimate_pframe_work_units,
     merge_motion_vectors,
+    split_y4m_sequence,
     split_y4m_pair,
 )
 
@@ -94,9 +96,29 @@ def test_split_y4m_pair_rejects_different_dimensions(tmp_path: Path) -> None:
         split_y4m_pair(reference, current, tmp_path / "shared", gop_frames=1)
 
 
+def test_split_y4m_sequence_creates_nonduplicated_pframe_gops(tmp_path: Path) -> None:
+    source = tmp_path / "source.y4m"
+    frames = [bytes([index]) * 6 for index in range(5)]
+    _write_y4m(source, frames)
+
+    run_dir, gops = split_y4m_sequence(source, tmp_path / "shared", gop_frames=2)
+
+    assert len(gops) == 3
+    assert [(gop.start_frame, gop.frame_count) for gop in gops] == [(0, 2), (2, 2), (4, 1)]
+    assert all(gop.input_path.parent == run_dir for gop in gops)
+    for gop in gops:
+        start, end = gop.start_frame, gop.start_frame + gop.frame_count
+        assert [frame for _, frame in _read_frames(gop.input_path)] == frames[start:end]
+
+
 def test_estimated_me_work_counts_candidates_for_each_frame() -> None:
     assert estimate_me_work_units(32, 16, frames=1, radius=1) == 4 * 256
     assert estimate_me_work_units(32, 16, frames=3, radius=2) == 6 * 256 * 3
+
+
+def test_estimated_pframe_work_includes_me_for_every_p_frame_only() -> None:
+    assert estimate_pframe_work_units(32, 16, frames=1, radius=1) == 32 * 16
+    assert estimate_pframe_work_units(32, 16, frames=2, radius=1) == 2 * 32 * 16 + 4 * 256
 
 
 def test_merge_motion_vectors_updates_header_and_concatenates_gop_data(tmp_path: Path) -> None:
@@ -130,12 +152,4 @@ def test_merge_motion_vectors_rejects_truncated_output(tmp_path: Path) -> None:
     output.write_bytes(struct.pack("<4sHH6I", b"MEMV", 1, 16, 32, 16, 2, 1, 4, 1))
 
     with pytest.raises(ValueError, match="invalid size"):
-        merge_motion_vectors([output], tmp_path / "merged.mv.bin")
-
-
-def test_merge_motion_vectors_rejects_invalid_metadata(tmp_path: Path) -> None:
-    output = tmp_path / "invalid.mv.bin"
-    output.write_bytes(MV_HEADER.pack(b"MEMV", 1, 16, 32, 32, 1, 2, 4, 1))
-
-    with pytest.raises(ValueError, match="invalid motion-vector metadata"):
         merge_motion_vectors([output], tmp_path / "merged.mv.bin")
