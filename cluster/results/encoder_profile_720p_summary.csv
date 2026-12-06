@@ -1,0 +1,5 @@
+encoder,status,runs_requested,runs_succeeded,wall_median_seconds,wall_iqr_seconds,output_bytes_median,quality_config
+mycodec-cpu,ok,3,3,0.1935463000263553,0.004100100006326102,740198,quality=90
+mycodec-omp,ok,3,3,0.0919372999924235,0.012408150010742247,740198,quality=90
+mycodec-cuda,ok,3,3,0.1518862000084482,0.29260094999335706,740198,quality=90
+x264,ok,3,3,0.1381878000102006,0.011721850009053014,143495,"preset=medium,crf=23"
