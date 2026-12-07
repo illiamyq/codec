@@ -1,5 +1,11 @@
 build/
+build-ninja/
 out/
 .vs/
 data/
 *.mjpeg
+cluster/.venv/
+cluster/__pycache__/
+cluster/**/__pycache__/
+cluster/.pytest_cache/
+cluster/worker-output/

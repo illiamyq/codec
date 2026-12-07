@@ -1,0 +1,3 @@
+strategy,repeats,jobs,workers,scheduler_median_ms,scheduler_iqr_ms,simulated_makespan_seconds,workload
+mct,101,12,3,0.02239999594166875,0.001100008375942707,18.5,synthetic
+lpt,101,12,3,0.02300000051036477,0.000400003045797348,17.857142857142858,synthetic

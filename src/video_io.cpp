@@ -42,6 +42,7 @@ bool VideoReader::open(const std::string& path, int width, int height, int fps, 
 bool VideoReader::parse_y4m_header(std::string& error) {
     std::string line;
     std::getline(file_, line);
+    if (!line.empty() && line.back() == '\r') line.pop_back();
     std::istringstream tokens(line);
     std::string token;
     tokens >> token;
@@ -94,17 +95,47 @@ bool VideoReader::parse_y4m_header(std::string& error) {
     return true;
 }
 
-bool VideoReader::next_into(uint8_t* dst) {
+FrameReadStatus VideoReader::next_into(uint8_t* dst, std::string& error) {
+    error.clear();
     if (y4m_) {
         std::string line;
-        if (!std::getline(file_, line)) return false;
-        if (line.rfind("FRAME", 0) != 0) return false;
+        if (!std::getline(file_, line)) {
+            if (file_.eof() && !file_.bad()) return FrameReadStatus::end;
+            error = "blad odczytu naglowka klatki Y4M";
+            return FrameReadStatus::error;
+        }
+        if (file_.eof()) {
+            error = "niepelny naglowek klatki Y4M";
+            return FrameReadStatus::error;
+        }
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        const bool valid_marker =
+            line == "FRAME" ||
+            (line.size() > 5 && line.compare(0, 5, "FRAME") == 0 &&
+             std::isspace(static_cast<unsigned char>(line[5])));
+        if (!valid_marker) {
+            error = "bledny naglowek klatki Y4M";
+            return FrameReadStatus::error;
+        }
     }
     file_.read(reinterpret_cast<char*>(dst), static_cast<std::streamsize>(frame_bytes_));
-    return static_cast<size_t>(file_.gcount()) == frame_bytes_;
+    const size_t bytes_read = static_cast<size_t>(file_.gcount());
+    if (bytes_read == frame_bytes_) return FrameReadStatus::frame;
+    if (!y4m_ && bytes_read == 0 && file_.eof() && !file_.bad()) {
+        return FrameReadStatus::end;
+    }
+    if (file_.bad()) {
+        error = "blad odczytu danych klatki";
+    } else {
+        error = "niepelna klatka: odczytano " + std::to_string(bytes_read) +
+                " z " + std::to_string(frame_bytes_) + " bajtow";
+    }
+    return FrameReadStatus::error;
 }
 
-bool VideoReader::next(Frame& frame) {
+FrameReadStatus VideoReader::next(Frame& frame, std::string& error) {
     frame.data.resize(frame_bytes_);
-    return next_into(frame.data.data());
+    const FrameReadStatus status = next_into(frame.data.data(), error);
+    if (status != FrameReadStatus::frame) frame.data.clear();
+    return status;
 }

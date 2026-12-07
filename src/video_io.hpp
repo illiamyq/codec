@@ -19,11 +19,13 @@ struct Frame {
     std::vector<uint8_t> data;
 };
 
+enum class FrameReadStatus { frame, end, error };
+
 class VideoReader {
 public:
     bool open(const std::string& path, int width, int height, int fps, std::string& error);
-    bool next(Frame& frame);
-    bool next_into(uint8_t* dst);
+    FrameReadStatus next(Frame& frame, std::string& error);
+    FrameReadStatus next_into(uint8_t* dst, std::string& error);
     const VideoInfo& info() const { return info_; }
     size_t frame_bytes() const { return frame_bytes_; }
 

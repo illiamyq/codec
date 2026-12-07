@@ -16,6 +16,7 @@
 #include "timing.hpp"
 #include "video_io.hpp"
 #include "me/me.hpp"
+#include "pframe_cli.hpp"
 
 namespace {
 
@@ -35,6 +36,9 @@ StageRecord make_record(const std::string& name, const VideoInfo& info, const st
 int main(int argc, char** argv) {
     if (argc >= 2 && std::string(argv[1]) == "me") {
         return run_me(argc, argv);
+    }
+    if (argc >= 2 && std::string(argv[1]) == "pframe") {
+        return run_pframe(argc, argv);
     }
     Options opts;
     std::string error;
@@ -80,20 +84,26 @@ int main(int argc, char** argv) {
     const size_t frame_bytes = reader.frame_bytes();
     std::vector<std::vector<uint8_t>> store;
     size_t store_pos = 0;
+    std::string read_error;
     if (opts.preload) {
         while (true) {
             std::vector<uint8_t> f(frame_bytes);
-            if (!reader.next_into(f.data())) break;
+            const FrameReadStatus status = reader.next_into(f.data(), read_error);
+            if (status == FrameReadStatus::end) break;
+            if (status == FrameReadStatus::error) {
+                std::cerr << read_error << "\n";
+                return 1;
+            }
             store.push_back(std::move(f));
         }
     }
-    auto fetch = [&](uint8_t* dst) -> bool {
+    auto fetch = [&](uint8_t* dst) -> FrameReadStatus {
         if (opts.preload) {
-            if (store_pos >= store.size()) return false;
+            if (store_pos >= store.size()) return FrameReadStatus::end;
             std::memcpy(dst, store[store_pos++].data(), frame_bytes);
-            return true;
+            return FrameReadStatus::frame;
         }
-        return reader.next_into(dst);
+        return reader.next_into(dst, read_error);
     };
 
     const uint64_t plane_px = static_cast<uint64_t>(layout.pw) * layout.ph;
@@ -208,14 +218,21 @@ int main(int argc, char** argv) {
             std::deque<int> inflight;
             int next_slot = 0;
             bool eof = false;
+            bool read_failed = false;
             while (true) {
                 if (!eof && static_cast<int>(inflight.size()) < opts.slots) {
                     const int slot = next_slot;
                     Timer read_timer;
-                    const bool ok = fetch(gpu->input(slot));
+                    const FrameReadStatus status = fetch(gpu->input(slot));
                     const double read_elapsed = read_timer.elapsed_ms();
-                    if (!ok) {
+                    if (status == FrameReadStatus::end) {
                         eof = true;
+                        continue;
+                    }
+                    if (status == FrameReadStatus::error) {
+                        std::cerr << read_error << "\n";
+                        eof = true;
+                        read_failed = true;
                         continue;
                     }
                     rec_read.time_ms += read_elapsed;
@@ -239,14 +256,19 @@ int main(int argc, char** argv) {
                     finish_frame(gpu->coefficients(slot));
                 }
             }
+            if (read_failed) return 1;
         } else {
             Frame frame;
             frame.data.resize(frame_bytes);
             while (true) {
                 Timer read_timer;
-                const bool ok = fetch(frame.data.data());
+                const FrameReadStatus status = fetch(frame.data.data());
                 const double read_elapsed = read_timer.elapsed_ms();
-                if (!ok) break;
+                if (status == FrameReadStatus::end) break;
+                if (status == FrameReadStatus::error) {
+                    std::cerr << read_error << "\n";
+                    return 1;
+                }
                 rec_read.time_ms += read_elapsed;
                 rec_read.bytes += frame_bytes;
 

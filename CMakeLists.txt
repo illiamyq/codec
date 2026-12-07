@@ -31,6 +31,7 @@ add_library(codec_core STATIC
     src/jpeg_writer.cpp
     src/gpu_stages.cu
     src/me/me_cli.cpp
+    src/pframe_cli.cpp
     src/me/me_io.cpp
     src/me/me_cpu.cpp
     src/me/me_metrics.cpp
@@ -53,11 +54,17 @@ target_link_libraries(test_stages PRIVATE codec_core)
 add_executable(test_stream tests/test_stream.cpp)
 target_link_libraries(test_stream PRIVATE codec_core)
 
+add_executable(test_video_io tests/test_video_io.cpp)
+target_link_libraries(test_video_io PRIVATE codec_core)
+
 add_executable(test_gpu tests/test_gpu.cpp)
 target_link_libraries(test_gpu PRIVATE codec_core)
 
 add_executable(test_me tests/test_me.cpp)
 target_link_libraries(test_me PRIVATE codec_core)
+
+add_executable(test_pframe tests/test_pframe.cpp)
+target_link_libraries(test_pframe PRIVATE codec_core)
 
 add_executable(test_me_gpu tests/test_me_gpu.cpp)
 target_link_libraries(test_me_gpu PRIVATE codec_core)
