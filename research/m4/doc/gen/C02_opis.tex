@@ -1,0 +1,4 @@
+\paragraph{Cel.} Zmierzyć, jak ziarnistość zadań, start CUDA i pobieranie wejścia przez HTTP wpływają na czas partii.
+\paragraph{Hipoteza.} Krótkie GOP-y przegrywają przez koszt startu na zadanie, najmocniej na CUDA; HTTP dodaje koszt proporcjonalny do bajtów.
+\paragraph{Konfiguracja.} 12 konfiguracji, 5 powtórzeń. urządzenie: cpu, cuda; wejście: testsrc:1920x1080:160; workery: 2; GOP: 5, 20, 80; transfer: fs, http.
+Polecenie: \texttt{python research/m4/klaster.py C02}.

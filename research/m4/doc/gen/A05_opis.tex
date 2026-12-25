@@ -1,0 +1,4 @@
+\paragraph{Cel.} Zmierzyć czas pętli i całego procesu od 360p do 4K dla CPU, OpenMP i CUDA; dopasować model $T=a+bN$.
+\paragraph{Hipoteza.} Czas pętli rośnie liniowo z liczbą pikseli. Dla całego procesu istnieje rozmiar, poniżej którego OpenMP wygrywa z CUDA przez stały koszt utworzenia kontekstu.
+\paragraph{Konfiguracja.} 25 konfiguracji, 10 powtórzeń. urządzenie: cpu, omp, cuda; wejście: testsrc:640x360:30, testsrc:1280x720:30, testsrc:1920x1080:30, testsrc:2560x1440:30, testsrc:3840x2160:30; wątki: 16; sloty: 1, 3; rle: cpu, gpu.
+Polecenie: \texttt{python research/m4/run.py A05}.

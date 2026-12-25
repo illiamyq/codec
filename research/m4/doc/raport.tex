@@ -1,0 +1,40 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[polish]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,graphicx,xcolor}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\doUzupelnienia}[1]{\textcolor{red!70!black}{[do uzupełnienia: #1]}}
+\newcommand{\opis}[1]{\input{gen/#1_opis}}
+\newcommand{\wyniki}[1]{\IfFileExists{gen/#1.tex}{\input{gen/#1}}{\textcolor{gray}{Eksperymentu jeszcze nie wykonano.}}}
+\newcommand{\zrodlo}[3]{\par{\footnotesize Dane: \texttt{dane/#1}, commit \texttt{#2}, uwagi do sesji: #3.}\par}
+
+\title{Koder wideo na CPU, GPU i klastrze:\\badania wydajności (Milestone 4)}
+\author{\doUzupelnienia{autorzy}}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section{Zakres i stan prac}
+Badany program \texttt{mycodec} składa się z trzech części: (A) kodera intra MJPEG w wersjach CPU, OpenMP i CUDA,
+(B) estymacji ruchu pełnym przeszukiwaniem oraz (C) klastra, który rozdziela grupy klatek (GOP) między workery.
+Wariantem końcowym części A jest \texttt{-{}-device cuda -{}-slots 3 -{}-rle cpu}.
+\input{gen/stan}
+
+\input{sekcje/metodologia}
+\input{sekcje/zlozonosc}
+
+\section{Eksperymenty}
+\input{gen/eksperymenty}
+
+\section{Wnioski}
+\doUzupelnienia{synteza po wykonaniu eksperymentów: co ogranicza każdy wariant i przy jakim rozmiarze problemu}
+
+\appendix
+\input{sekcje/dziennik}
+\input{sekcje/odtworzenie}
+\end{document}

@@ -1,0 +1,4 @@
+\paragraph{Cel.} Zmierzyć nakładanie kopii, jąder i pracy CPU, przepustowość PCIe i bezczynność karty.
+\paragraph{Hipoteza.} Przy trzech slotach karta wykonuje kopie i jądra po kolei; zysk potoku pochodzi z nakładania karty z entropią na CPU.
+\paragraph{Konfiguracja.} 5 konfiguracji, 5 powtórzeń. urządzenie: cuda; wejście: testsrc:1920x1080:30, testsrc:3840x2160:30; wątki: 1; sloty: 1, 3; rle: cpu, gpu.
+Polecenie: \texttt{python research/m4/profil.py N01}.

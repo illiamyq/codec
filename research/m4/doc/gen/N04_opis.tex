@@ -1,0 +1,4 @@
+\paragraph{Cel.} Wyjaśnić licznikami sprzętowymi, skąd bierze się różnica czasu jądra między v5 i v6.
+\paragraph{Hipoteza.} Wersja v5 czyta blok z wielu sektorów na żądanie; v6 ładuje go kolejnymi adresami i liczy w pamięci współdzielonej.
+\paragraph{Konfiguracja.} 2 konfiguracji, 5 powtórzeń. wariant: v5-gpu-potok, v6-gpu-dct-shared; urządzenie: cuda; wejście: testsrc:1920x1080:30; sloty: 1; jądro: k\_dct, k\_dct\_shared.
+Polecenie: \texttt{python research/m4/profil.py N04}.

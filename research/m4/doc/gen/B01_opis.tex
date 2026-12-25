@@ -1,0 +1,4 @@
+\paragraph{Cel.} Zmierzyć przyspieszenie pełnego przeszukiwania od instrukcji wektorowych i od wątków.
+\paragraph{Hipoteza.} SIMD i wątki mnożą się do liczby rdzeni fizycznych; dalej ogranicza współdzielenie jednostek wektorowych.
+\paragraph{Konfiguracja.} 12 konfiguracji, 5 powtórzeń. tryb: me; urządzenie: omp; wejście: ruch:1920x1080:10; wątki: 1, 2, 4, 8, 12, 16; $r$: 16; simd: scalar, avx2.
+Polecenie: \texttt{python research/m4/run.py B01}.

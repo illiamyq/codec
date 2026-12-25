@@ -1,0 +1,4 @@
+\paragraph{Cel.} Rozdzielić stały koszt uruchomienia od kosztu na klatkę: $T_{proc}(F)=T_{start}+F\,t_{kl}$.
+\paragraph{Hipoteza.} Czas procesu jest liniowy względem liczby klatek; start CUDA zwraca się dopiero od kilkunastu klatek 1080p.
+\paragraph{Konfiguracja.} 12 konfiguracji, 10 powtórzeń. urządzenie: omp, cuda; wejście: testsrc:1920x1080:1, testsrc:1920x1080:5, testsrc:1920x1080:10, testsrc:1920x1080:30, testsrc:1920x1080:60, testsrc:1920x1080:120; wątki: 16; sloty: 3; rle: cpu.
+Polecenie: \texttt{python research/m4/run.py A06}.

@@ -1,0 +1,4 @@
+\paragraph{Cel.} Porównać wariant końcowy z wybranymi wcześniejszymi (tagi git) na tej samej maszynie i tym samym wejściu.
+\paragraph{Hipoteza.} Największy skok daje przejście na GPU i nakładanie pracy GPU z CPU (v5); samo szybsze jądro DCT (v6) i RLE na GPU (v7) nie skracają całości.
+\paragraph{Konfiguracja.} 9 konfiguracji, 10 powtórzeń. wariant: final, krok-openmp, v4-gpu-podstawy, v5-gpu-potok, v6-gpu-dct-shared; urządzenie: cpu, omp, cuda; wejście: testsrc:1920x1080:30; wątki: 16; sloty: 1, 3; rle: gpu, cpu.
+Polecenie: \texttt{python research/m4/run.py A01}.

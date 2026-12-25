@@ -1,0 +1,4 @@
+\paragraph{Cel.} Zmierzyć wpływ rozmiaru problemu $N(2r+1)^2$ na czas dla CPU i trzech jąder GPU.
+\paragraph{Hipoteza.} Czas przeszukiwania rośnie jak $(2r+1)^2$; przy małym promieniu na GPU dominują kopie i przygotowanie danych.
+\paragraph{Konfiguracja.} 24 konfiguracji, 5 powtórzeń. tryb: me; urządzenie: omp, cuda; wejście: ruch:1280x720:10, ruch:1920x1080:10; wątki: 16; $r$: 8, 16, 32; simd: avx2; jądro: global, shared, vsad.
+Polecenie: \texttt{python research/m4/run.py B02}.

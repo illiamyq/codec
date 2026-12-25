@@ -1,0 +1,4 @@
+\paragraph{Cel.} Zmierzyć, ile daje kolejna klatka w locie i ile kosztuje w pamięci przypiętej i pamięci karty.
+\paragraph{Hipoteza.} Druga klatka skraca czas, bo nakłada GPU na CPU; kolejne tylko zajmują pamięć, która rośnie liniowo z liczbą slotów.
+\paragraph{Konfiguracja.} 16 konfiguracji, 10 powtórzeń. urządzenie: cuda; wejście: testsrc:1920x1080:30; sloty: 1, 2, 3, 4, 5, 6, 7, 8; rle: cpu, gpu.
+Polecenie: \texttt{python research/m4/run.py A07}.

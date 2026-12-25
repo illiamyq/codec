@@ -1,0 +1,4 @@
+\paragraph{Cel.} Sprawdzić, czy czas pozostaje stały, gdy praca na wątek jest stała (128 wierszy obrazu, czyli 8 wierszy MCU na wątek).
+\paragraph{Hipoteza.} Efektywność spada szybciej, niż wynika z prawa Gustafsona, bo etapy przepisujące bufory dzielą jedno pasmo RAM.
+\paragraph{Konfiguracja.} 7 konfiguracji, 10 powtórzeń. urządzenie: omp; wejście: testsrc:1920x128:30, testsrc:1920x256:30, testsrc:1920x512:30, testsrc:1920x768:30, testsrc:1920x1024:30, testsrc:1920x1536:30, testsrc:1920x2048:30; wątki: 1, 2, 4, 6, 8, 12, 16.
+Polecenie: \texttt{python research/m4/run.py A03}.

@@ -1,0 +1,4 @@
+\paragraph{Cel.} Oddzielić wpływ liczby rdzeni fizycznych od wątków SMT przez maskę powinowactwa procesu.
+\paragraph{Hipoteza.} 8 wątków na 8 rdzeniach jest wyraźnie szybsze niż 8 wątków na 4 rdzeniach z SMT; drugi wątek rdzenia daje mało, bo etapy obliczeniowe zajmują te same jednostki zmiennoprzecinkowe.
+\paragraph{Konfiguracja.} 5 konfiguracji, 10 powtórzeń. urządzenie: omp; wejście: testsrc:1920x1080:30; wątki: 1, 4, 8, 16; procesory: 0, 0 2 4 6, 0 1 2 3 4 5 6 7, 0 2 4 6 8 10 12 14, 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15.
+Polecenie: \texttt{python research/m4/run.py A04}.

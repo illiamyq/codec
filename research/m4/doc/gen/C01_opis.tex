@@ -1,0 +1,4 @@
+\paragraph{Cel.} Zmierzyć czas wykonania partii GOP-ów dla 1--8 workerów, po jednym rdzeniu na worker.
+\paragraph{Hipoteza.} Do 8 rdzeni fizycznych przyspieszenie jest bliskie liniowemu, a stratę powodują start procesu, cięcie wejścia i najdłuższe zadanie.
+\paragraph{Konfiguracja.} 5 konfiguracji, 5 powtórzeń. urządzenie: cpu; wejście: testsrc:1920x1080:160; workery: 1, 2, 4, 6, 8; GOP: 10; transfer: fs.
+Polecenie: \texttt{python research/m4/klaster.py C01}.

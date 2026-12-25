@@ -1,0 +1,4 @@
+\paragraph{Cel.} Sprawdzić, ilu rdzeni CPU potrzebuje potok CUDA, żeby entropia nie wstrzymywała karty.
+\paragraph{Hipoteza.} Po kilku wątkach czas przestaje spadać, bo ogranicza kolejka operacji na karcie.
+\paragraph{Konfiguracja.} 14 konfiguracji, 10 powtórzeń. urządzenie: cuda; wejście: testsrc:1920x1080:30; wątki: 1, 2, 4, 6, 8, 12, 16; sloty: 3; rle: cpu, gpu.
+Polecenie: \texttt{python research/m4/run.py A08}.

@@ -1,0 +1,4 @@
+\paragraph{Cel.} Zmierzyć przyspieszenie i efektywność dla stałego rozmiaru problemu przy 1--16 wątkach i trzech rozdzielczościach.
+\paragraph{Hipoteza.} Przyspieszenie nasyca się w okolicy 8 rdzeni fizycznych; frakcja Karpa--Flatta rośnie z liczbą wątków, czyli ogranicza pamięć i narzut, a nie tylko stała część sekwencyjna.
+\paragraph{Konfiguracja.} 30 konfiguracji, 10 powtórzeń. urządzenie: omp; wejście: testsrc:1280x720:30, testsrc:1920x1080:30, testsrc:3840x2160:30; wątki: 1, 2, 3, 4, 6, 8, 10, 12, 14, 16.
+Polecenie: \texttt{python research/m4/run.py A02}.

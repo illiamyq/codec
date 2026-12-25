@@ -1,0 +1,69 @@
+\section{Złożoność w najgorszym przypadku}\label{sec:zlozonosc}
+Oznaczenia: $N$ to liczba pikseli klatki po dopełnieniu do wielokrotności 16, $F$ liczba klatek, $b=8$ bok bloku,
+$M=N/256$ liczba MCU, $B=6M=3N/128$ liczba bloków, $L$ liczba MCU w segmencie restartu, $Z=\lceil M/L\rceil$ liczba segmentów,
+$k$ liczba slotów potoku, $V$ liczba bajtów wyniku, $r$ promień przeszukiwania.
+
+\subsection{Model RAM}
+\begin{center}\small
+\begin{tabular}{llll}\toprule
+etap & praca & zależność od treści & źródło kosztu \\ \midrule
+kolor, podpróbkowanie, bloki & $\Theta(N)$ & nie & jedno przejście po buforze \\
+DCT & $2b^3$ mnożeń na blok, razem $24N=\Theta(bN)$ & nie & dwa mnożenia macierzy $8\times8$ \\
+kwantyzacja, zigzag & $\Theta(N)$ & nie & jedno przejście po buforze \\
+DPCM & $\Theta(B)$ & nie & jeden element na blok \\
+RLE & $\Theta(N)$ & tak & skan 64 współczynników bloku \\
+Huffman, zapis & $\Theta(B+V)$, najgorzej $\Theta(N)$ & tak & liczba symboli i bitów \\
+estymacja ruchu & $\Theta(N(2r+1)^2)$ & nie & brak wczesnego przerwania SAD \\ \bottomrule
+\end{tabular}
+\end{center}
+
+Dla stałego $b$ koder intra działa w czasie $\Theta(FN)$ i nie da się tego poprawić asymptotycznie, bo trzeba odczytać wejście.
+
+\paragraph{Najgorsza treść.} Wejście ma zakres $[-128,127]$, więc przy jakości 100 współczynnik AC ma co najwyżej 10 bitów amplitudy,
+a kod Huffmana co najwyżej 16 bitów. Różnica DC ma do 11 bitów amplitudy i kod do 11 bitów. Blok zajmuje zatem najwyżej
+$63\cdot 26+22=1660$ bitów, a MCU 1245 bajtów wobec 768 bajtów RGB. Wstawianie zer po bajcie \texttt{0xFF} może to najwyżej podwoić.
+Ograniczenie jest z góry (nie twierdzimy, że istnieje obraz, który je osiąga), ale pokazuje, że $V=\Theta(N)$. Eksperyment A10
+sprawdza to szumem losowym.
+
+\paragraph{Pamięć.} Na klatkę wersja CPU trzyma RGB ($3N$), pełne płaszczyzny ($3N$), podpróbkowaną chrominancję ($N/2$),
+bloki \texttt{float} ($6N$), współczynniki ($3N$) i symbole RLE ($6N$), czyli ok.\ $21{,}5N+V$ bajtów. Opcja \texttt{-{}-preload} dodaje $3FN$.
+Slot potoku CUDA zajmuje na karcie ok.\ $18{,}5N$ bajtów przy RLE na CPU i ok.\ $30{,}7N$ przy RLE na GPU, a w pamięci przypiętej
+odpowiednio $6N$ i ok.\ $9{,}1N$. Całość rośnie więc jak $\Theta(kN)$, co mierzy N02.
+
+\subsection{Model PRAM (CREW)}
+Wspólny odczyt dotyczy tylko stałych tablic. Kolor, podpróbkowanie, bloki, kwantyzacja, zigzag, DCT i RLE działają na niezależnych elementach
+lub blokach o stałym rozmiarze, więc mają głębokość $O(1)$ przy $O(N)$ procesorach.
+\begin{itemize}
+\item \textbf{DPCM.} Koder liczy różnicę \emph{oryginalnych} wartości DC sąsiednich bloków, więc po skopiowaniu DC wystarcza $O(1)$.
+      Sekwencyjne jest dopiero dekodowanie (suma prefiksowa). Nasza wersja działa w miejscu i przechodzi segment po kolei, w czasie $O(L)$.
+\item \textbf{Huffman.} Pozycja bloku w strumieniu to suma długości poprzednich bloków. Dwie sumy prefiksowe (bity, potem wstawiane zera)
+      dają głębokość $O(\log N)$ przy pracy $O(N)$. Nasza wersja koduje segmenty niezależnie, a w segmencie po kolei.
+\item \textbf{Kompakcja RLE na GPU.} Suma prefiksowa: $O(\log B)$, praca $O(B)$ i przepisanie $\Theta(N)$ elementów.
+\end{itemize}
+Cały problem ma więc głębokość $T_\infty=O(\log N)$ i pracę $W=O(N)$ na klatkę. Z twierdzenia Brenta $T_p=O(N/p+\log N)$, zatem algorytm
+o optymalnej pracy istnieje dla $p=O(N/\log N)$.
+
+\paragraph{Co osiąga implementacja.} Dla OpenMP
+\[
+T_p(N)=c_1\frac{N}{p}+c_2\left\lceil\frac{Z}{p}\right\rceil L+c_3N+c_4V+p\text{-zależny narzut},
+\]
+gdzie $c_3N$ to sekwencyjne pobranie klatki, a $c_4V$ sekwencyjne sklejenie segmentów i zapis. Oba składniki rosną liniowo z $N$, więc
+frakcja sekwencyjna nie maleje wraz z rozmiarem problemu. Przyspieszenie jest ograniczone stałą także dla dużych obrazów,
+a efektywność skalowania słabego musi spadać. To ograniczenie implementacji, a nie problemu. Sprawdzają je A02 i A03.
+
+\paragraph{Potok CUDA.} Jeśli karta wykonuje kopie i jądra po kolei, to na klatkę
+\[
+T_{kl}\ge\max\left(\frac{D_{H2D}}{\beta_{H2D}}+\frac{D_{D2H}}{\beta_{D2H}}+T_{jader},\;T_{CPU}\right),\qquad
+T_{proc}(F)\approx T_{start}+F\,T_{kl}.
+\]
+Wszystkie składniki $T_{kl}$ są $\Theta(N)$, więc dodatkowe sloty nie zmieniają granicy, a tylko zajmują pamięć (A07, N01).
+
+\subsection{Estymacja ruchu i klaster}
+Pełne przeszukiwanie ma w PRAM głębokość $O(\log r)$ (minimum po $(2r+1)^2$ kandydatach; suma SAD ma stały rozmiar) i pracę
+$\Theta(N(2r+1)^2)$.
+
+Dla klastra właściwy jest model z komunikacją. Zadanie $j$ na workerze $w$ trwa
+$t_{jw}=T_{start}+\lambda+D_j/\beta+P_j/v_w$, gdzie $D_j$ to bajty wejścia, $\beta$ przepustowość sieci, $P_j$ praca, a $v_w$ prędkość.
+Czas partii $J$ zadań na $m$ workerach spełnia $T\ge\max(\sum_j t_j/m,\ \max_j t_j)$ dla jednakowych workerów. Szeregowanie LPT jest
+wtedy najwyżej $\frac43-\frac1{3m}$ razy gorsze od optimum i kosztuje $O(J\log J+Jm)$. Cięcie wejścia przez koordynator jest sekwencyjne i kosztuje
+$\Theta(FN)$, więc przy dużej liczbie workerów ogranicza całość. Sprawdza to C01.

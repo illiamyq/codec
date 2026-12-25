@@ -1,0 +1,46 @@
+\section{Metodologia}\label{sec:metodologia}
+\subsection{Platforma}
+\IfFileExists{gen/platforma.tex}{\input{gen/platforma}}{\textcolor{gray}{Tabela powstanie z metadanych pierwszej sesji.}}
+
+\subsection{Trzy rodzaje przebiegów}
+Pomiar czasu, profil i liczniki sprzętowe zbieramy osobno, bo narzędzia zmieniają czas programu.
+\begin{enumerate}
+\item \textbf{Czas i zasoby procesu} (\texttt{run.py}, \texttt{klaster.py}): program bez znaczników i bez profilera. Czas etapów
+      podaje sam program (\texttt{steady\_clock}, zdarzenia CUDA), a czas procesu, czas CPU i szczyt zbioru roboczego
+      odczytujemy z zewnątrz (\texttt{GetProcessTimes}, \texttt{GetProcessMemoryInfo}).
+\item \textbf{Oś czasu} (Nsight Systems): osobna kompilacja ze znacznikami NVTX. Daje nakładanie kopii, jąder i pracy CPU,
+      przepustowość PCIe oraz szczyt alokacji na karcie.
+\item \textbf{Liczniki GPU} (Nsight Compute): każde jądro jest odtwarzane wiele razy, więc z tych przebiegów nie bierzemy czasu całości.
+\end{enumerate}
+
+\subsection{Przebieg pomiaru}
+\begin{itemize}
+\item Wejście części A jest wczytane do RAM przed pomiarem (\texttt{-{}-preload}), więc czas pętli nie obejmuje dysku. Tagi
+      \texttt{krok-openmp} i \texttt{v4-gpu-podstawy} nie mają tej opcji ani etapu \texttt{calosc}. Dla nich czas pętli to suma
+      etapów razem z wczytaniem.
+\item Powtórzenie zerowe jest rozgrzewką: zapisujemy je, ale pomijamy w statystykach.
+\item W każdym powtórzeniu wszystkie konfiguracje \texttt{run.py} i \texttt{klaster.py} idą w nowej losowej kolejności (stałe ziarno),
+      żeby nagrzewanie laptopa nie obciążało zawsze tych samych konfiguracji.
+\item Pomiar nie rusza na baterii, przy zajętym CPU lub GPU ani przy małej ilości wolnej pamięci.
+\item Wyniki konfiguracji o tym samym wejściu i parametrach muszą być identyczne bitowo (SHA-256), inaczej sesja się przerywa.
+\item Każda sesja zapisuje commit, skróty plików wykonywalnych, stan maszyny i wszystkie surowe próbki.
+\end{itemize}
+
+\subsection{Miary}
+Podajemy medianę i rozstęp międzykwartylowy (IQR). Dla $p$ jednostek:
+\[
+S_p=\frac{T_1}{T_p},\qquad E_p=\frac{S_p}{p},\qquad e=\frac{1/S_p-1/p}{1-1/p},
+\]
+gdzie $e$ to frakcja sekwencyjna Karpa--Flatta. Stałe $e$ wskazuje na część sekwencyjną, a rosnące na narzut lub wspólny zasób.
+W skalowaniu słabym $S_p=p\,T_1(n)/T_p(pn)$. Przedział ufności (PU) przyspieszenia liczymy bootstrapem median (2000 losowań).
+Różnicę uznajemy za wynik tylko wtedy, gdy przedział dla $S$ nie zawiera 1.
+
+\subsection{Ograniczenia}
+\begin{itemize}
+\item Jeden laptop ze zmiennym taktowaniem; karta obsługuje też ekran, a sterownik działa w trybie WDDM.
+\item Czas CPU z \texttt{GetProcessTimes} ma rozdzielczość ok.\ 16\,ms, więc dla krótkich przebiegów liczba zajętych rdzeni jest zgrubna.
+\item Sekwencja \texttt{testsrc} ma w każdej rozdzielczości inną liczbę bajtów na piksel po kompresji, więc rozmiar problemu nie jest
+      jedyną zmienną dla etapów entropijnych.
+\item Węzły klastra to procesy na jednej maszynie z osobnymi rdzeniami. Dzielą RAM, dysk i pamięć podręczną L3, więc C01 i C02 nie mierzą
+      prawdziwej sieci.
+\end{itemize}

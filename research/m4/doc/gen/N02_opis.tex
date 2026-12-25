@@ -1,0 +1,4 @@
+\paragraph{Cel.} Zmierzyć szczyt alokacji w zależności od rozdzielczości i liczby slotów i porównać z modelem $\Theta(kN)$.
+\paragraph{Hipoteza.} Pomiar zgadza się z sumą buforów w konstruktorze \texttt{GpuPipeline}; RLE na GPU wielokrotnie zwiększa zużycie.
+\paragraph{Konfiguracja.} 12 konfiguracji, 1 powtórzeń. urządzenie: cuda; wejście: testsrc:1920x1080:30, testsrc:3840x2160:30; sloty: 1, 3, 8; rle: cpu, gpu.
+Polecenie: \texttt{python research/m4/profil.py N02}.
