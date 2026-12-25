@@ -10,6 +10,7 @@
 #include "gpu_pipeline.hpp"
 #include "jpeg_writer.hpp"
 #include "layout.hpp"
+#include "nvtx_range.hpp"
 #include "parallel.hpp"
 #include "stages_cpu.hpp"
 #include "tables.hpp"
@@ -22,6 +23,7 @@ namespace {
 
 template <class F>
 void timed(StageRecord& record, F&& body) {
+    NvtxRange range(record.stage.c_str());
     Timer timer;
     body();
     record.time_ms += timer.elapsed_ms();
@@ -98,6 +100,7 @@ int main(int argc, char** argv) {
         }
     }
     auto fetch = [&](uint8_t* dst) -> FrameReadStatus {
+        NvtxRange range("wczytanie");
         if (opts.preload) {
             if (store_pos >= store.size()) return FrameReadStatus::end;
             std::memcpy(dst, store[store_pos++].data(), frame_bytes);
@@ -237,7 +240,10 @@ int main(int argc, char** argv) {
                     }
                     rec_read.time_ms += read_elapsed;
                     rec_read.bytes += frame_bytes;
-                    gpu->submit(slot);
+                    {
+                        NvtxRange range("submit");
+                        gpu->submit(slot);
+                    }
                     inflight.push_back(slot);
                     next_slot = (slot + 1) % opts.slots;
                     continue;
@@ -245,7 +251,10 @@ int main(int argc, char** argv) {
                 if (inflight.empty()) break;
                 const int slot = inflight.front();
                 inflight.pop_front();
-                gpu->wait(slot);
+                {
+                    NvtxRange range("wait");
+                    gpu->wait(slot);
+                }
                 if (rle_gpu) {
                     const int* offsets = gpu->offsets(slot);
                     const uint64_t used = static_cast<uint64_t>(offsets[layout.blocks]);

@@ -1,5 +1,7 @@
 build/
 build-ninja/
+build-prof/
+build-warianty/
 out/
 .vs/
 data/
@@ -9,3 +11,8 @@ cluster/__pycache__/
 cluster/**/__pycache__/
 cluster/.pytest_cache/
 cluster/worker-output/
+
+# research: ciekawostki poza repo (pokaz/ jest sledzony)
+research/*/dodatkowe/
+research/**/__pycache__/
+!research/partA/data/

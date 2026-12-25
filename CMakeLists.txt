@@ -11,6 +11,8 @@ if(MSVC)
     add_compile_options($<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=/Zc:preprocessor>)
 endif()
 
+option(MYCODEC_NVTX "Znaczniki NVTX i numery linii dla Nsight" OFF)
+
 find_package(OpenMP REQUIRED)
 find_package(CUDAToolkit REQUIRED)
 
@@ -44,6 +46,11 @@ endif()
 target_include_directories(codec_core PUBLIC src)
 target_compile_options(codec_core PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--fmad=false>)
 target_link_libraries(codec_core PUBLIC OpenMP::OpenMP_CXX CUDA::cudart_static)
+
+if(MYCODEC_NVTX)
+    target_compile_definitions(codec_core PUBLIC MYCODEC_NVTX)
+    target_compile_options(codec_core PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--generate-line-info>)
+endif()
 
 add_executable(mycodec src/main.cpp)
 target_link_libraries(mycodec PRIVATE codec_core)
