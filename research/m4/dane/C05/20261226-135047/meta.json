@@ -1,0 +1,174 @@
+{
+ "eksperyment": "C05",
+ "tytul": "Cały system: długość filmu",
+ "powtorzenia": 3,
+ "konfiguracje": [
+  {
+   "workery": 8,
+   "gop": 20,
+   "device": "cpu",
+   "wejscie": "fs",
+   "seq": "testsrc:1920x1080:160"
+  },
+  {
+   "workery": 2,
+   "gop": 20,
+   "device": "cuda",
+   "wejscie": "fs",
+   "seq": "testsrc:1920x1080:160"
+  },
+  {
+   "workery": 8,
+   "gop": 20,
+   "device": "cpu",
+   "wejscie": "fs",
+   "seq": "testsrc:1920x1080:300"
+  },
+  {
+   "workery": 2,
+   "gop": 20,
+   "device": "cuda",
+   "wejscie": "fs",
+   "seq": "testsrc:1920x1080:300"
+  },
+  {
+   "workery": 8,
+   "gop": 20,
+   "device": "cpu",
+   "wejscie": "fs",
+   "seq": "testsrc:1920x1080:900"
+  },
+  {
+   "workery": 2,
+   "gop": 20,
+   "device": "cuda",
+   "wejscie": "fs",
+   "seq": "testsrc:1920x1080:900"
+  }
+ ],
+ "commit": "956e2dc536d7637035923b1ec6e979edfcbbbad6",
+ "zmiany_src": [],
+ "programy": {
+  "build\\Release\\mycodec.exe": "2ad8ca27c1123f51a8b6c79cbef0472aec4b203818ee5338421726d6e46e4382"
+ },
+ "cpu": "AMD Ryzen 7 5800H with Radeon Graphics",
+ "rdzenie": [
+  8,
+  16
+ ],
+ "ram_MB": 7887,
+ "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU, 610.91, 4096 MiB, 3, 8",
+ "plan_zasilania": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)",
+ "stan_przed": {
+  "czas": "2026-12-26 13:50:47",
+  "gpu": {
+   "temperature.gpu": "38",
+   "clocks.sm": "210",
+   "clocks.mem": "405",
+   "power.draw": "6.74",
+   "utilization.gpu": "3",
+   "memory.used": "569",
+   "clocks_event_reasons.active": "0x0000000000000001"
+  },
+  "zasilacz": true,
+  "bateria_proc": 100,
+  "ram_wolny_MB": 2341,
+  "cpu_proc": 8.1
+ },
+ "uwagi": [],
+ "ziarno": 0,
+ "partie": 24,
+ "wzorce": {
+  "testsrc:1920x1080:300 20": [
+   "3cdecff5f45fad2e3e37d4e5bddd6d05696395cef92c2d8a7525cf6e37882ac7",
+   "888afd56e0845c24a91ed1ab0b280b0e6e028d46dc9c13f84bf8b8a53f25819c",
+   "7ba1a226eee242fe50655fb260a3da8e676dccf80dabd6117d7b9ff13e079be1",
+   "ac1f4b76bc6d8abee68543f9f221d8916249497b811f9757b0a40ed4dec31619",
+   "f66a2b691499c357790e6d21be145b9acde38f21533708852891ad171352e50b",
+   "59d2058bdf30a5291c32464fbe6828105a9a2f244f0cc7a156016b8b5d24762c",
+   "9f36beeda784b18a2bca90e88a360d3c2337670d38ab7476d1f484506aefc5fa",
+   "9f1a5267792629c6b26c22af04066665199371e3504b76416a0ccc9eba3c91d7",
+   "44106640212d72b732192a850780409d640a60c6308cf9da01e2fab80b146d26",
+   "a045ec7cadd9784c1b5913374314f36d1415658b56bdf7f798cbd8baef1be92c",
+   "278ec5b3dc4384fe227dad1fbde181cd97148a85af9d049449b686af36938e6a",
+   "5fba51e4ef225ac5903986209bb7db86ca393123b891c416cad5c0896e87a901",
+   "40d5bca9c8d7bd3d97bab8dc05dab0de618c1607450b89678f6efc2259577873",
+   "eeb5e958524c4104210a6a5a933dfb229d0aab9f95949f82843f74ed9100cd1a",
+   "c6f3ac4810013fb24f3582a75d8c1b15b4a3912f2b6bb9cdf8a2c959ed3e1465"
+  ],
+  "testsrc:1920x1080:900 20": [
+   "3cdecff5f45fad2e3e37d4e5bddd6d05696395cef92c2d8a7525cf6e37882ac7",
+   "888afd56e0845c24a91ed1ab0b280b0e6e028d46dc9c13f84bf8b8a53f25819c",
+   "7ba1a226eee242fe50655fb260a3da8e676dccf80dabd6117d7b9ff13e079be1",
+   "ac1f4b76bc6d8abee68543f9f221d8916249497b811f9757b0a40ed4dec31619",
+   "f66a2b691499c357790e6d21be145b9acde38f21533708852891ad171352e50b",
+   "59d2058bdf30a5291c32464fbe6828105a9a2f244f0cc7a156016b8b5d24762c",
+   "9f36beeda784b18a2bca90e88a360d3c2337670d38ab7476d1f484506aefc5fa",
+   "9f1a5267792629c6b26c22af04066665199371e3504b76416a0ccc9eba3c91d7",
+   "44106640212d72b732192a850780409d640a60c6308cf9da01e2fab80b146d26",
+   "a045ec7cadd9784c1b5913374314f36d1415658b56bdf7f798cbd8baef1be92c",
+   "278ec5b3dc4384fe227dad1fbde181cd97148a85af9d049449b686af36938e6a",
+   "5fba51e4ef225ac5903986209bb7db86ca393123b891c416cad5c0896e87a901",
+   "40d5bca9c8d7bd3d97bab8dc05dab0de618c1607450b89678f6efc2259577873",
+   "eeb5e958524c4104210a6a5a933dfb229d0aab9f95949f82843f74ed9100cd1a",
+   "c6f3ac4810013fb24f3582a75d8c1b15b4a3912f2b6bb9cdf8a2c959ed3e1465",
+   "ce3d614b9e710e677c26dcf3dd2a4235cab3ace0787961692f685cc506ebf7b0",
+   "677f400d80e049e7f18c26850033c5382d7566a715d1d95976fa382dd39e09cf",
+   "4d61bc420bc8d3d4ef00db3be2e3553cb324d68d63d1cd94bed5b9acd0943dfa",
+   "736c2917ecbeaf0b7bf92ed274a28dce7d279d6fb487204b6c9c0d2cc2b0ac11",
+   "08e16b698a3e3c7a1940af4d65a5c8839b3202cb34f415d95e52b508033a2c58",
+   "105937a71353c4c2d762023c6c3c7c5a2a6c0596c843ca9d370d7624dabed642",
+   "f827ed004115354269ca67b8bd616b81b14bfa716a8fa17de41ade51b16b7d77",
+   "565f44a86176ae55c223ec9d3f4ed3ef3b136f25239ccf5921fd9015fcc6f2f6",
+   "8737c13cd632e07463fbcf2fe5a3517ea3169e1ecf700874b6d87d0643269ec7",
+   "d0a90839099d44bed07999eb32ca231c6e2678aaf57d45ea45753c24275f5d9d",
+   "eb157138048eb12061b4fabe78ae094c1011e230f43076442f9fd225075c4f04",
+   "4517ecea0ebad00b58e63bde32ec102b1cfbb149e5a925528f63977a0d69d9cc",
+   "1fdbbe4dc8b3cf21df5e2b70e90b136ca259f13bbe9f5708d76ca8e372fbac52",
+   "3b567d88f125f3c36082b5e6c24d772ccbd18c12e54e85cb54958125fe949df5",
+   "9cc1ebf8113df8160a30d24df25064c42f612e961fb282f6925d28b6e2173f2c",
+   "956cfe8ec977b9f05034bb0f18ad3fa0f74965acc7292f3679296db2e992ee59",
+   "7b9ef2277c168322027044aba28e629a7e76c27c2fde5a1d3eb23ec7eeeb30d3",
+   "6cd3a910afc4c5e75503d1f2bff1593fa381df0dd7016d907d64a10914166981",
+   "d7fb1a66b130279f3d8620e1c125df02cc4af19f7cb5da1433a75726bccd2038",
+   "81cca3d21c7d4f4f5120ba6b518eea623c748c524fbe71f03b70f525f8e9fa6c",
+   "5aa50c18b819d774cbb0236532bf7ace75ab835f2325cde1379b976c6773bd4c",
+   "658c4cf1428e3c75685a08f7de14b75c2e2526f8af573b481ab7922e309ec3ec",
+   "387dded0d0331aece8adfde45967c20dbc6602817728f04fa1fd374e829826df",
+   "a71acfe514b0720482970b891a05665dc266eb9d6dc9adebc365e03fef598ab6",
+   "56037e6c285e54fbaa3f0da82d8b9764ec93b995670aac32b9d67f925ed2b5e1",
+   "b59b7694c3d26cb670917dd5b446423ae53ce66a46b55cf86e6932391cb9684c",
+   "dd3c0ae74fe1d8c7aeba9b2ff1c5ed09fe18245e2243ad21df872e068e85b2bf",
+   "b852ae12ae8fab1b72181596209e090dba131de80a3eeee7d17c3d15619445a2",
+   "4c7bc53dc3d2608cf37823ab707dc90b860fe40a543e8884da2c0df0f600870d",
+   "024713dcb7d70720fb449e8aca4b23302955caeff84d9030d56aee77d6ca636e"
+  ],
+  "testsrc:1920x1080:160 20": [
+   "3cdecff5f45fad2e3e37d4e5bddd6d05696395cef92c2d8a7525cf6e37882ac7",
+   "888afd56e0845c24a91ed1ab0b280b0e6e028d46dc9c13f84bf8b8a53f25819c",
+   "7ba1a226eee242fe50655fb260a3da8e676dccf80dabd6117d7b9ff13e079be1",
+   "ac1f4b76bc6d8abee68543f9f221d8916249497b811f9757b0a40ed4dec31619",
+   "f66a2b691499c357790e6d21be145b9acde38f21533708852891ad171352e50b",
+   "59d2058bdf30a5291c32464fbe6828105a9a2f244f0cc7a156016b8b5d24762c",
+   "9f36beeda784b18a2bca90e88a360d3c2337670d38ab7476d1f484506aefc5fa",
+   "9f1a5267792629c6b26c22af04066665199371e3504b76416a0ccc9eba3c91d7"
+  ]
+ },
+ "stan_po": {
+  "czas": "2026-12-26 14:00:07",
+  "gpu": {
+   "temperature.gpu": "46",
+   "clocks.sm": "1950",
+   "clocks.mem": "6001",
+   "power.draw": "24.29",
+   "utilization.gpu": "0",
+   "memory.used": "595",
+   "clocks_event_reasons.active": "0x0000000000000000"
+  },
+  "zasilacz": true,
+  "bateria_proc": 100,
+  "ram_wolny_MB": 3009,
+  "cpu_proc": 19.0
+ },
+ "ukonczony": true
+}

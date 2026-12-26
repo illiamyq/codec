@@ -1,0 +1,172 @@
+{
+ "eksperyment": "A12",
+ "tytul": "Długość filmu do 60 s, czytanie z dysku",
+ "powtorzenia": 3,
+ "konfiguracje": [
+  {
+   "seq": "film:1920x1080:30",
+   "device": "omp",
+   "threads": 16
+  },
+  {
+   "seq": "film:1920x1080:30",
+   "device": "cuda",
+   "slots": 3,
+   "rle": "cpu"
+  },
+  {
+   "seq": "film:1920x1080:300",
+   "device": "omp",
+   "threads": 16
+  },
+  {
+   "seq": "film:1920x1080:300",
+   "device": "cuda",
+   "slots": 3,
+   "rle": "cpu"
+  },
+  {
+   "seq": "film:1920x1080:900",
+   "device": "omp",
+   "threads": 16
+  },
+  {
+   "seq": "film:1920x1080:900",
+   "device": "cuda",
+   "slots": 3,
+   "rle": "cpu"
+  },
+  {
+   "seq": "film:1920x1080:1800",
+   "device": "omp",
+   "threads": 16
+  },
+  {
+   "seq": "film:1920x1080:1800",
+   "device": "cuda",
+   "slots": 3,
+   "rle": "cpu"
+  }
+ ],
+ "commit": "956e2dc536d7637035923b1ec6e979edfcbbbad6",
+ "zmiany_src": [],
+ "programy": {
+  "build\\Release\\mycodec.exe": "2ad8ca27c1123f51a8b6c79cbef0472aec4b203818ee5338421726d6e46e4382"
+ },
+ "cpu": "AMD Ryzen 7 5800H with Radeon Graphics",
+ "rdzenie": [
+  8,
+  16
+ ],
+ "ram_MB": 7887,
+ "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU, 610.91, 4096 MiB, 3, 8",
+ "plan_zasilania": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)",
+ "stan_przed": {
+  "czas": "2026-12-26 13:26:57",
+  "gpu": {
+   "temperature.gpu": "51",
+   "clocks.sm": "210",
+   "clocks.mem": "405",
+   "power.draw": "7.44",
+   "utilization.gpu": "7",
+   "memory.used": "499",
+   "clocks_event_reasons.active": "0x0000000000000001"
+  },
+  "zasilacz": true,
+  "bateria_proc": 100,
+  "ram_wolny_MB": 3655,
+  "cpu_proc": 1.7
+ },
+ "uwagi": [],
+ "ziarno": 0,
+ "pauza_s": 0.3,
+ "sha256": {
+  "film:1920x1080:900": "d2d98e8575ac04109d517d1f20b1b7e18fbd8e6d8838b2f0a58eb7871d9562dc",
+  "film:1920x1080:30": "95b472b6876a769056ee756b89b4be06fb27aef6bf01ce458567453a4e42f580",
+  "film:1920x1080:300": "206ba3979ca7822cc7bbe596e32b87b6c71300295768b7814cb3c43437861adc",
+  "film:1920x1080:1800": "7edb7932ce2764699f3c5bbb11607a99059cb8f447d3fb5230df21b7540556ae"
+ },
+ "stany": [
+  {
+   "czas": "2026-12-26 13:26:58",
+   "gpu": {
+    "temperature.gpu": "51",
+    "clocks.sm": "210",
+    "clocks.mem": "405",
+    "power.draw": "7.44",
+    "utilization.gpu": "7",
+    "memory.used": "499",
+    "clocks_event_reasons.active": "0x0000000000000001"
+   },
+   "zasilacz": true,
+   "bateria_proc": 100,
+   "ram_wolny_MB": 3648,
+   "cpu_proc": 0.0
+  },
+  {
+   "czas": "2026-12-26 13:28:08",
+   "gpu": {
+    "temperature.gpu": "55",
+    "clocks.sm": "210",
+    "clocks.mem": "405",
+    "power.draw": "7.52",
+    "utilization.gpu": "6",
+    "memory.used": "508",
+    "clocks_event_reasons.active": "0x0000000000000001"
+   },
+   "zasilacz": true,
+   "bateria_proc": 100,
+   "ram_wolny_MB": 3659,
+   "cpu_proc": 1.0
+  },
+  {
+   "czas": "2026-12-26 13:29:17",
+   "gpu": {
+    "temperature.gpu": "56",
+    "clocks.sm": "210",
+    "clocks.mem": "405",
+    "power.draw": "7.49",
+    "utilization.gpu": "3",
+    "memory.used": "507",
+    "clocks_event_reasons.active": "0x0000000000000001"
+   },
+   "zasilacz": true,
+   "bateria_proc": 100,
+   "ram_wolny_MB": 3675,
+   "cpu_proc": 1.3
+  },
+  {
+   "czas": "2026-12-26 13:30:28",
+   "gpu": {
+    "temperature.gpu": "56",
+    "clocks.sm": "210",
+    "clocks.mem": "405",
+    "power.draw": "7.54",
+    "utilization.gpu": "4",
+    "memory.used": "509",
+    "clocks_event_reasons.active": "0x0000000000000001"
+   },
+   "zasilacz": true,
+   "bateria_proc": 100,
+   "ram_wolny_MB": 3849,
+   "cpu_proc": 1.0
+  }
+ ],
+ "stan_po": {
+  "czas": "2026-12-26 13:31:38",
+  "gpu": {
+   "temperature.gpu": "56",
+   "clocks.sm": "210",
+   "clocks.mem": "405",
+   "power.draw": "7.40",
+   "utilization.gpu": "7",
+   "memory.used": "509",
+   "clocks_event_reasons.active": "0x0000000000000001"
+  },
+  "zasilacz": true,
+  "bateria_proc": 100,
+  "ram_wolny_MB": 3844,
+  "cpu_proc": 1.9
+ },
+ "ukonczony": true
+}

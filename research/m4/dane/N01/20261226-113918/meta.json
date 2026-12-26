@@ -1,0 +1,85 @@
+{
+ "eksperyment": "N01",
+ "tytul": "Oś czasu potoku w Nsight Systems",
+ "powtorzenia": 5,
+ "konfiguracje": [
+  {
+   "seq": "testsrc:1920x1080:30",
+   "device": "cuda",
+   "slots": 1,
+   "rle": "cpu"
+  },
+  {
+   "seq": "testsrc:1920x1080:30",
+   "device": "cuda",
+   "slots": 3,
+   "rle": "cpu"
+  },
+  {
+   "seq": "testsrc:1920x1080:30",
+   "device": "cuda",
+   "slots": 3,
+   "rle": "gpu"
+  },
+  {
+   "seq": "testsrc:1920x1080:30",
+   "threads": 1,
+   "device": "cuda",
+   "slots": 3,
+   "rle": "cpu"
+  },
+  {
+   "seq": "testsrc:3840x2160:30",
+   "device": "cuda",
+   "slots": 3,
+   "rle": "cpu"
+  }
+ ],
+ "commit": "956e2dc536d7637035923b1ec6e979edfcbbbad6",
+ "zmiany_src": [],
+ "programy": {
+  "build-prof\\Release\\mycodec.exe": "076f3736ad1a9aa99e166b083ffe230887b2b96695b76f4c1196dfb07904c3d7"
+ },
+ "cpu": "AMD Ryzen 7 5800H with Radeon Graphics",
+ "rdzenie": [
+  8,
+  16
+ ],
+ "ram_MB": 7887,
+ "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU, 610.91, 4096 MiB, 3, 8",
+ "plan_zasilania": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)",
+ "stan_przed": {
+  "czas": "2026-12-26 11:39:17",
+  "gpu": {
+   "temperature.gpu": "49",
+   "clocks.sm": "397",
+   "clocks.mem": "810",
+   "power.draw": "12.80",
+   "utilization.gpu": "4",
+   "memory.used": "499",
+   "clocks_event_reasons.active": "0x0000000000000001"
+  },
+  "zasilacz": true,
+  "bateria_proc": 100,
+  "ram_wolny_MB": 3224,
+  "cpu_proc": 2.7
+ },
+ "uwagi": [],
+ "stan_po": {
+  "czas": "2026-12-26 11:40:36",
+  "gpu": {
+   "temperature.gpu": "53",
+   "clocks.sm": "1965",
+   "clocks.mem": "6001",
+   "power.draw": "27.70",
+   "utilization.gpu": "0",
+   "memory.used": "505",
+   "clocks_event_reasons.active": "0x0000000000000000"
+  },
+  "zasilacz": true,
+  "bateria_proc": 100,
+  "ram_wolny_MB": 2755,
+  "cpu_proc": 1.6
+ },
+ "ukonczony": true
+}

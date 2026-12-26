@@ -1,0 +1,89 @@
+{
+ "eksperyment": "C06",
+ "tytul": "Klaster w 4K",
+ "powtorzenia": 3,
+ "konfiguracje": [
+  {
+   "workery": 1,
+   "gop": 10,
+   "device": "cpu",
+   "wejscie": "fs",
+   "seq": "testsrc:3840x2160:60"
+  },
+  {
+   "workery": 2,
+   "gop": 10,
+   "device": "cpu",
+   "wejscie": "fs",
+   "seq": "testsrc:3840x2160:60"
+  },
+  {
+   "workery": 3,
+   "gop": 10,
+   "device": "cpu",
+   "wejscie": "fs",
+   "seq": "testsrc:3840x2160:60"
+  }
+ ],
+ "commit": "956e2dc536d7637035923b1ec6e979edfcbbbad6",
+ "zmiany_src": [],
+ "programy": {
+  "build\\Release\\mycodec.exe": "2ad8ca27c1123f51a8b6c79cbef0472aec4b203818ee5338421726d6e46e4382"
+ },
+ "cpu": "AMD Ryzen 7 5800H with Radeon Graphics",
+ "rdzenie": [
+  8,
+  16
+ ],
+ "ram_MB": 7887,
+ "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU, 610.91, 4096 MiB, 3, 8",
+ "plan_zasilania": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)",
+ "stan_przed": {
+  "czas": "2026-12-26 13:46:45",
+  "gpu": {
+   "temperature.gpu": "42",
+   "clocks.sm": "210",
+   "clocks.mem": "405",
+   "power.draw": "6.84",
+   "utilization.gpu": "4",
+   "memory.used": "586",
+   "clocks_event_reasons.active": "0x0000000000000001"
+  },
+  "zasilacz": true,
+  "bateria_proc": 100,
+  "ram_wolny_MB": 2414,
+  "cpu_proc": 8.6
+ },
+ "uwagi": [
+  "GPU zajete w 35%"
+ ],
+ "ziarno": 0,
+ "partie": 12,
+ "wzorce": {
+  "testsrc:3840x2160:60 10": [
+   "18a40353804f85c5a030d3faef5daf38d9300cb4b383ee9420a999e8c7cd2de9",
+   "ba9e811433f9bc355be8adde783c23ba45d496f968128d26673594b4a4068ba7",
+   "fdd5e7a6659f16f86839a10d4927befa8e3c41e4d78cda413c8e6e060512631b",
+   "d28deade093c418d09e5dfd45a428e12be2c6ce323b0581f5b51a9c951097777",
+   "684bd90dadc00b1d9bb363fafd8dc622e2df34ce0026da47c12e0bc55f88aa1d",
+   "35b1f8965eb279021bc611d9a79b1b9f6554c8733c8c88ab2f77c2b7daea91c8"
+  ]
+ },
+ "stan_po": {
+  "czas": "2026-12-26 13:50:42",
+  "gpu": {
+   "temperature.gpu": "38",
+   "clocks.sm": "210",
+   "clocks.mem": "405",
+   "power.draw": "6.83",
+   "utilization.gpu": "42",
+   "memory.used": "569",
+   "clocks_event_reasons.active": "0x0000000000000001"
+  },
+  "zasilacz": true,
+  "bateria_proc": 100,
+  "ram_wolny_MB": 2379,
+  "cpu_proc": 8.5
+ },
+ "ukonczony": true
+}

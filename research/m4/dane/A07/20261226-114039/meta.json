@@ -1,0 +1,333 @@
+{
+ "eksperyment": "A07",
+ "tytul": "Głębokość potoku CUDA",
+ "powtorzenia": 10,
+ "konfiguracje": [
+  {
+   "device": "cuda",
+   "slots": 1,
+   "rle": "cpu",
+   "seq": "testsrc:1920x1080:30"
+  },
+  {
+   "device": "cuda",
+   "slots": 2,
+   "rle": "cpu",
+   "seq": "testsrc:1920x1080:30"
+  },
+  {
+   "device": "cuda",
+   "slots": 3,
+   "rle": "cpu",
+   "seq": "testsrc:1920x1080:30"
+  },
+  {
+   "device": "cuda",
+   "slots": 4,
+   "rle": "cpu",
+   "seq": "testsrc:1920x1080:30"
+  },
+  {
+   "device": "cuda",
+   "slots": 5,
+   "rle": "cpu",
+   "seq": "testsrc:1920x1080:30"
+  },
+  {
+   "device": "cuda",
+   "slots": 6,
+   "rle": "cpu",
+   "seq": "testsrc:1920x1080:30"
+  },
+  {
+   "device": "cuda",
+   "slots": 7,
+   "rle": "cpu",
+   "seq": "testsrc:1920x1080:30"
+  },
+  {
+   "device": "cuda",
+   "slots": 8,
+   "rle": "cpu",
+   "seq": "testsrc:1920x1080:30"
+  },
+  {
+   "device": "cuda",
+   "slots": 1,
+   "rle": "gpu",
+   "seq": "testsrc:1920x1080:30"
+  },
+  {
+   "device": "cuda",
+   "slots": 2,
+   "rle": "gpu",
+   "seq": "testsrc:1920x1080:30"
+  },
+  {
+   "device": "cuda",
+   "slots": 3,
+   "rle": "gpu",
+   "seq": "testsrc:1920x1080:30"
+  },
+  {
+   "device": "cuda",
+   "slots": 4,
+   "rle": "gpu",
+   "seq": "testsrc:1920x1080:30"
+  },
+  {
+   "device": "cuda",
+   "slots": 5,
+   "rle": "gpu",
+   "seq": "testsrc:1920x1080:30"
+  },
+  {
+   "device": "cuda",
+   "slots": 6,
+   "rle": "gpu",
+   "seq": "testsrc:1920x1080:30"
+  },
+  {
+   "device": "cuda",
+   "slots": 7,
+   "rle": "gpu",
+   "seq": "testsrc:1920x1080:30"
+  },
+  {
+   "device": "cuda",
+   "slots": 8,
+   "rle": "gpu",
+   "seq": "testsrc:1920x1080:30"
+  }
+ ],
+ "commit": "956e2dc536d7637035923b1ec6e979edfcbbbad6",
+ "zmiany_src": [],
+ "programy": {
+  "build\\Release\\mycodec.exe": "2ad8ca27c1123f51a8b6c79cbef0472aec4b203818ee5338421726d6e46e4382"
+ },
+ "cpu": "AMD Ryzen 7 5800H with Radeon Graphics",
+ "rdzenie": [
+  8,
+  16
+ ],
+ "ram_MB": 7887,
+ "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU, 610.91, 4096 MiB, 3, 8",
+ "plan_zasilania": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)",
+ "stan_przed": {
+  "czas": "2026-12-26 11:40:39",
+  "gpu": {
+   "temperature.gpu": "50",
+   "clocks.sm": "292",
+   "clocks.mem": "810",
+   "power.draw": "10.65",
+   "utilization.gpu": "0",
+   "memory.used": "505",
+   "clocks_event_reasons.active": "0x0000000000000001"
+  },
+  "zasilacz": true,
+  "bateria_proc": 100,
+  "ram_wolny_MB": 2795,
+  "cpu_proc": 0.4
+ },
+ "uwagi": [],
+ "ziarno": 0,
+ "pauza_s": 0.3,
+ "sha256": {
+  "testsrc:1920x1080:30": "3c4a63be4bb3459062a1c0fccb86eb81fcc0bd5d36004bbabbbd18eebd861c30"
+ },
+ "stany": [
+  {
+   "czas": "2026-12-26 11:40:39",
+   "gpu": {
+    "temperature.gpu": "49",
+    "clocks.sm": "292",
+    "clocks.mem": "810",
+    "power.draw": "8.60",
+    "utilization.gpu": "0",
+    "memory.used": "505",
+    "clocks_event_reasons.active": "0x0000000000000001"
+   },
+   "zasilacz": true,
+   "bateria_proc": 100,
+   "ram_wolny_MB": 2792,
+   "cpu_proc": 5.4
+  },
+  {
+   "czas": "2026-12-26 11:40:52",
+   "gpu": {
+    "temperature.gpu": "54",
+    "clocks.sm": "1965",
+    "clocks.mem": "6001",
+    "power.draw": "29.32",
+    "utilization.gpu": "52",
+    "memory.used": "501",
+    "clocks_event_reasons.active": "0x0000000000000000"
+   },
+   "zasilacz": true,
+   "bateria_proc": 100,
+   "ram_wolny_MB": 3284,
+   "cpu_proc": 3.1
+  },
+  {
+   "czas": "2026-12-26 11:41:04",
+   "gpu": {
+    "temperature.gpu": "52",
+    "clocks.sm": "1770",
+    "clocks.mem": "6001",
+    "power.draw": "22.64",
+    "utilization.gpu": "0",
+    "memory.used": "495",
+    "clocks_event_reasons.active": "0x0000000000000001"
+   },
+   "zasilacz": true,
+   "bateria_proc": 100,
+   "ram_wolny_MB": 3276,
+   "cpu_proc": 1.3
+  },
+  {
+   "czas": "2026-12-26 11:41:17",
+   "gpu": {
+    "temperature.gpu": "53",
+    "clocks.sm": "1965",
+    "clocks.mem": "6001",
+    "power.draw": "27.58",
+    "utilization.gpu": "3",
+    "memory.used": "500",
+    "clocks_event_reasons.active": "0x0000000000000000"
+   },
+   "zasilacz": true,
+   "bateria_proc": 100,
+   "ram_wolny_MB": 3285,
+   "cpu_proc": 6.0
+  },
+  {
+   "czas": "2026-12-26 11:41:30",
+   "gpu": {
+    "temperature.gpu": "53",
+    "clocks.sm": "1965",
+    "clocks.mem": "6001",
+    "power.draw": "28.64",
+    "utilization.gpu": "0",
+    "memory.used": "503",
+    "clocks_event_reasons.active": "0x0000000000000000"
+   },
+   "zasilacz": true,
+   "bateria_proc": 100,
+   "ram_wolny_MB": 3295,
+   "cpu_proc": 0.3
+  },
+  {
+   "czas": "2026-12-26 11:41:42",
+   "gpu": {
+    "temperature.gpu": "53",
+    "clocks.sm": "1965",
+    "clocks.mem": "6001",
+    "power.draw": "20.31",
+    "utilization.gpu": "91",
+    "memory.used": "501",
+    "clocks_event_reasons.active": "0x0000000000000000"
+   },
+   "zasilacz": true,
+   "bateria_proc": 100,
+   "ram_wolny_MB": 3253,
+   "cpu_proc": 9.0
+  },
+  {
+   "czas": "2026-12-26 11:41:55",
+   "gpu": {
+    "temperature.gpu": "53",
+    "clocks.sm": "1965",
+    "clocks.mem": "6001",
+    "power.draw": "27.54",
+    "utilization.gpu": "0",
+    "memory.used": "505",
+    "clocks_event_reasons.active": "0x0000000000000000"
+   },
+   "zasilacz": true,
+   "bateria_proc": 100,
+   "ram_wolny_MB": 3248,
+   "cpu_proc": 3.4
+  },
+  {
+   "czas": "2026-12-26 11:42:08",
+   "gpu": {
+    "temperature.gpu": "53",
+    "clocks.sm": "1965",
+    "clocks.mem": "6001",
+    "power.draw": "28.32",
+    "utilization.gpu": "0",
+    "memory.used": "514",
+    "clocks_event_reasons.active": "0x0000000000000000"
+   },
+   "zasilacz": true,
+   "bateria_proc": 100,
+   "ram_wolny_MB": 3260,
+   "cpu_proc": 1.6
+  },
+  {
+   "czas": "2026-12-26 11:42:20",
+   "gpu": {
+    "temperature.gpu": "54",
+    "clocks.sm": "1965",
+    "clocks.mem": "6001",
+    "power.draw": "29.54",
+    "utilization.gpu": "5",
+    "memory.used": "504",
+    "clocks_event_reasons.active": "0x0000000000000000"
+   },
+   "zasilacz": true,
+   "bateria_proc": 100,
+   "ram_wolny_MB": 3271,
+   "cpu_proc": 0.7
+  },
+  {
+   "czas": "2026-12-26 11:42:33",
+   "gpu": {
+    "temperature.gpu": "54",
+    "clocks.sm": "1965",
+    "clocks.mem": "6001",
+    "power.draw": "28.62",
+    "utilization.gpu": "34",
+    "memory.used": "506",
+    "clocks_event_reasons.active": "0x0000000000000000"
+   },
+   "zasilacz": true,
+   "bateria_proc": 100,
+   "ram_wolny_MB": 3283,
+   "cpu_proc": 0.0
+  },
+  {
+   "czas": "2026-12-26 11:42:45",
+   "gpu": {
+    "temperature.gpu": "54",
+    "clocks.sm": "1965",
+    "clocks.mem": "6001",
+    "power.draw": "29.08",
+    "utilization.gpu": "67",
+    "memory.used": "500",
+    "clocks_event_reasons.active": "0x0000000000000000"
+   },
+   "zasilacz": true,
+   "bateria_proc": 100,
+   "ram_wolny_MB": 3323,
+   "cpu_proc": 0.0
+  }
+ ],
+ "stan_po": {
+  "czas": "2026-12-26 11:42:58",
+  "gpu": {
+   "temperature.gpu": "53",
+   "clocks.sm": "1965",
+   "clocks.mem": "6001",
+   "power.draw": "27.85",
+   "utilization.gpu": "17",
+   "memory.used": "509",
+   "clocks_event_reasons.active": "0x0000000000000000"
+  },
+  "zasilacz": true,
+  "bateria_proc": 100,
+  "ram_wolny_MB": 3319,
+  "cpu_proc": 0.0
+ },
+ "ukonczony": true
+}

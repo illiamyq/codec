@@ -1,0 +1,156 @@
+{
+ "eksperyment": "C03",
+ "tytul": "Słabe skalowanie klastra",
+ "powtorzenia": 3,
+ "konfiguracje": [
+  {
+   "workery": 1,
+   "gop": 10,
+   "device": "cpu",
+   "wejscie": "fs",
+   "seq": "testsrc:1920x1080:40"
+  },
+  {
+   "workery": 2,
+   "gop": 10,
+   "device": "cpu",
+   "wejscie": "fs",
+   "seq": "testsrc:1920x1080:80"
+  },
+  {
+   "workery": 4,
+   "gop": 10,
+   "device": "cpu",
+   "wejscie": "fs",
+   "seq": "testsrc:1920x1080:160"
+  },
+  {
+   "workery": 8,
+   "gop": 10,
+   "device": "cpu",
+   "wejscie": "fs",
+   "seq": "testsrc:1920x1080:320"
+  }
+ ],
+ "commit": "956e2dc536d7637035923b1ec6e979edfcbbbad6",
+ "zmiany_src": [],
+ "programy": {
+  "build\\Release\\mycodec.exe": "2ad8ca27c1123f51a8b6c79cbef0472aec4b203818ee5338421726d6e46e4382"
+ },
+ "cpu": "AMD Ryzen 7 5800H with Radeon Graphics",
+ "rdzenie": [
+  8,
+  16
+ ],
+ "ram_MB": 7887,
+ "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU, 610.91, 4096 MiB, 3, 8",
+ "plan_zasilania": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)",
+ "stan_przed": {
+  "czas": "2026-12-26 13:32:38",
+  "gpu": {
+   "temperature.gpu": "46",
+   "clocks.sm": "210",
+   "clocks.mem": "405",
+   "power.draw": "6.84",
+   "utilization.gpu": "3",
+   "memory.used": "568",
+   "clocks_event_reasons.active": "0x0000000000000001"
+  },
+  "zasilacz": true,
+  "bateria_proc": 100,
+  "ram_wolny_MB": 1311,
+  "cpu_proc": 1.9
+ },
+ "uwagi": [
+  "tylko 1245 MB wolnej pamieci"
+ ],
+ "ziarno": 0,
+ "partie": 16,
+ "wzorce": {
+  "testsrc:1920x1080:320 10": [
+   "7a9c75a26c785b8764e62ebc0db1db74985f3353b0776dbb75f1ee12a4efb0cf",
+   "656ac08a27d02c7f4f797963c02aac4e11a37b0eb32883697ac7e55bcb70d558",
+   "ed6934d0a48d451aab22caa1386b578e560846c4aa0be24160388e621122c402",
+   "78762932dcbd920a79b0fb1e882a9f69b3704b8e2a85c0775124f638640bf4b9",
+   "0fb0bce038e1ce3d25f37f7a512508f4f03677456699f258de8fcabf7a8fb80b",
+   "2997c1421ad7fd7cfc41642886722e7345a4522ac61cae0fda84c3eb80ad267a",
+   "e12db396f0aa92bc24269200a33dd77e70177a29464694935e98fd2e4d7c4bc1",
+   "316bff5a03f4662666d03d7b915d9d3920f3128f3b862d1ed8bf31b3c05ee97c",
+   "13c8111685ea99ff6f5f41dd5e12c3cfc99ed25a3fb0e563933271f093a4f3d2",
+   "3e97dbbe5aa21e318c11c9690edb14f439b7ac85dd1495167615585479d3be96",
+   "52dfac9ca6b33efdad6bc4f76b6699223419e69a83a9d7a659395ed5c4d3030e",
+   "5f4ca3b5d7facfe9b512be7848214126b3fbe1d7ccb43c12ba48f30e551df1cd",
+   "280fe5e481fe3555fff423466c211708ce4f901e987593030704e59d0c03bd07",
+   "1b480fc28bdd6b57507a2bbdcd4250d6008431ba56bc9a1c505fceba3f50f8df",
+   "0b5224d4e3c365c75532a26a851f845cd40c5d84e7693c48b88b613f2a9e9ee3",
+   "a85a05c9af2da26e66f97c0dd90650e6e00bfcdd04beb0cc2b86b783851233f7",
+   "e03b2a5560235ea50a62f44ddfa41418e0a2aeef4e1737010e66f39abbb4a4d3",
+   "21f081fb3732c6bd6c4194d6b8631f6f18cdbd6fc183f33578502de16f0bab2f",
+   "64483eb259b8ee1e4cd7af15f1b0443e0ba96b4e5610df024e3cb26b146d5fc4",
+   "562204717c873c05140bb21399b727f383eda59c3a656712aab5671754d1ef67",
+   "781ce9a30b52df1fe4b8de0caf9875af0989fe8423c644f21314491abb37c8f4",
+   "e8b1ab04f631f4c2e44a3cc47e7c53537e2c45feb691ccb4d306bbcd62143397",
+   "894804e05e176a89db09433a1331db9084424f5e23db1052d9fea30b5818eccb",
+   "d511e15432a12a2d4ca316c638a4106e2d3b1d97af33a551388e4129a8973f80",
+   "355cd327614c05b8bffc213060e6fab0e74e8b53e8d5d48a5d955086f25f0692",
+   "75b4dacfe5b3961272d2b5d1adc726b20017badb0eaf45dfd774b65e1b66d0ec",
+   "c58e2f3bb4b00d2906892ab23d9cf13199f08a23bc921b8e4deb3ede5ef42bbd",
+   "907279b2fef0282671e742b79a6db9ed66a49e8907399f5365882526cf94b3dd",
+   "8a69005a7b92d00db8882622e90a552a0c0e2ff096142be419a61becca34aa23",
+   "acfd703b88fbc0778434fb0550a31be2f9ebc4cd166907afa58faede2a2b4736",
+   "4b99135b1aff2cdd0d8f18c268f34c8ef932a5d10922eb0b8ac5d48ca61e920d",
+   "16621e5f258e6fd0e5a79e5f475508e5b098b440a2c289e6a15f2f12822d5bef"
+  ],
+  "testsrc:1920x1080:80 10": [
+   "7a9c75a26c785b8764e62ebc0db1db74985f3353b0776dbb75f1ee12a4efb0cf",
+   "656ac08a27d02c7f4f797963c02aac4e11a37b0eb32883697ac7e55bcb70d558",
+   "ed6934d0a48d451aab22caa1386b578e560846c4aa0be24160388e621122c402",
+   "78762932dcbd920a79b0fb1e882a9f69b3704b8e2a85c0775124f638640bf4b9",
+   "0fb0bce038e1ce3d25f37f7a512508f4f03677456699f258de8fcabf7a8fb80b",
+   "2997c1421ad7fd7cfc41642886722e7345a4522ac61cae0fda84c3eb80ad267a",
+   "e12db396f0aa92bc24269200a33dd77e70177a29464694935e98fd2e4d7c4bc1",
+   "316bff5a03f4662666d03d7b915d9d3920f3128f3b862d1ed8bf31b3c05ee97c"
+  ],
+  "testsrc:1920x1080:40 10": [
+   "7a9c75a26c785b8764e62ebc0db1db74985f3353b0776dbb75f1ee12a4efb0cf",
+   "656ac08a27d02c7f4f797963c02aac4e11a37b0eb32883697ac7e55bcb70d558",
+   "ed6934d0a48d451aab22caa1386b578e560846c4aa0be24160388e621122c402",
+   "78762932dcbd920a79b0fb1e882a9f69b3704b8e2a85c0775124f638640bf4b9"
+  ],
+  "testsrc:1920x1080:160 10": [
+   "7a9c75a26c785b8764e62ebc0db1db74985f3353b0776dbb75f1ee12a4efb0cf",
+   "656ac08a27d02c7f4f797963c02aac4e11a37b0eb32883697ac7e55bcb70d558",
+   "ed6934d0a48d451aab22caa1386b578e560846c4aa0be24160388e621122c402",
+   "78762932dcbd920a79b0fb1e882a9f69b3704b8e2a85c0775124f638640bf4b9",
+   "0fb0bce038e1ce3d25f37f7a512508f4f03677456699f258de8fcabf7a8fb80b",
+   "2997c1421ad7fd7cfc41642886722e7345a4522ac61cae0fda84c3eb80ad267a",
+   "e12db396f0aa92bc24269200a33dd77e70177a29464694935e98fd2e4d7c4bc1",
+   "316bff5a03f4662666d03d7b915d9d3920f3128f3b862d1ed8bf31b3c05ee97c",
+   "13c8111685ea99ff6f5f41dd5e12c3cfc99ed25a3fb0e563933271f093a4f3d2",
+   "3e97dbbe5aa21e318c11c9690edb14f439b7ac85dd1495167615585479d3be96",
+   "52dfac9ca6b33efdad6bc4f76b6699223419e69a83a9d7a659395ed5c4d3030e",
+   "5f4ca3b5d7facfe9b512be7848214126b3fbe1d7ccb43c12ba48f30e551df1cd",
+   "280fe5e481fe3555fff423466c211708ce4f901e987593030704e59d0c03bd07",
+   "1b480fc28bdd6b57507a2bbdcd4250d6008431ba56bc9a1c505fceba3f50f8df",
+   "0b5224d4e3c365c75532a26a851f845cd40c5d84e7693c48b88b613f2a9e9ee3",
+   "a85a05c9af2da26e66f97c0dd90650e6e00bfcdd04beb0cc2b86b783851233f7"
+  ]
+ },
+ "stan_po": {
+  "czas": "2026-12-26 13:37:15",
+  "gpu": {
+   "temperature.gpu": "40",
+   "clocks.sm": "210",
+   "clocks.mem": "405",
+   "power.draw": "6.72",
+   "utilization.gpu": "4",
+   "memory.used": "576",
+   "clocks_event_reasons.active": "0x0000000000000001"
+  },
+  "zasilacz": true,
+  "bateria_proc": 100,
+  "ram_wolny_MB": 1592,
+  "cpu_proc": 8.5
+ },
+ "ukonczony": true
+}

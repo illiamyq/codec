@@ -1,0 +1,193 @@
+{
+ "eksperyment": "C02",
+ "tytul": "Klaster: długość GOP, urządzenie i transfer wejścia",
+ "powtorzenia": 3,
+ "konfiguracje": [
+  {
+   "workery": 2,
+   "gop": 5,
+   "device": "cpu",
+   "wejscie": "fs",
+   "seq": "testsrc:1920x1080:160"
+  },
+  {
+   "workery": 2,
+   "gop": 5,
+   "device": "cpu",
+   "wejscie": "http",
+   "seq": "testsrc:1920x1080:160"
+  },
+  {
+   "workery": 2,
+   "gop": 5,
+   "device": "cuda",
+   "wejscie": "fs",
+   "seq": "testsrc:1920x1080:160"
+  },
+  {
+   "workery": 2,
+   "gop": 5,
+   "device": "cuda",
+   "wejscie": "http",
+   "seq": "testsrc:1920x1080:160"
+  },
+  {
+   "workery": 2,
+   "gop": 20,
+   "device": "cpu",
+   "wejscie": "fs",
+   "seq": "testsrc:1920x1080:160"
+  },
+  {
+   "workery": 2,
+   "gop": 20,
+   "device": "cpu",
+   "wejscie": "http",
+   "seq": "testsrc:1920x1080:160"
+  },
+  {
+   "workery": 2,
+   "gop": 20,
+   "device": "cuda",
+   "wejscie": "fs",
+   "seq": "testsrc:1920x1080:160"
+  },
+  {
+   "workery": 2,
+   "gop": 20,
+   "device": "cuda",
+   "wejscie": "http",
+   "seq": "testsrc:1920x1080:160"
+  },
+  {
+   "workery": 2,
+   "gop": 80,
+   "device": "cpu",
+   "wejscie": "fs",
+   "seq": "testsrc:1920x1080:160"
+  },
+  {
+   "workery": 2,
+   "gop": 80,
+   "device": "cpu",
+   "wejscie": "http",
+   "seq": "testsrc:1920x1080:160"
+  },
+  {
+   "workery": 2,
+   "gop": 80,
+   "device": "cuda",
+   "wejscie": "fs",
+   "seq": "testsrc:1920x1080:160"
+  },
+  {
+   "workery": 2,
+   "gop": 80,
+   "device": "cuda",
+   "wejscie": "http",
+   "seq": "testsrc:1920x1080:160"
+  }
+ ],
+ "commit": "956e2dc536d7637035923b1ec6e979edfcbbbad6",
+ "zmiany_src": [],
+ "programy": {
+  "build\\Release\\mycodec.exe": "2ad8ca27c1123f51a8b6c79cbef0472aec4b203818ee5338421726d6e46e4382"
+ },
+ "cpu": "AMD Ryzen 7 5800H with Radeon Graphics",
+ "rdzenie": [
+  8,
+  16
+ ],
+ "ram_MB": 7887,
+ "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU, 610.91, 4096 MiB, 3, 8",
+ "plan_zasilania": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)",
+ "stan_przed": {
+  "czas": "2026-12-26 12:57:19",
+  "gpu": {
+   "temperature.gpu": "40",
+   "clocks.sm": "210",
+   "clocks.mem": "405",
+   "power.draw": "6.77",
+   "utilization.gpu": "0",
+   "memory.used": "567",
+   "clocks_event_reasons.active": "0x0000000000000001"
+  },
+  "zasilacz": true,
+  "bateria_proc": 100,
+  "ram_wolny_MB": 1593,
+  "cpu_proc": 2.2
+ },
+ "uwagi": [
+  "GPU zajete w 26%",
+  "tylko 1589 MB wolnej pamieci"
+ ],
+ "ziarno": 0,
+ "partie": 48,
+ "wzorce": {
+  "testsrc:1920x1080:160 20": [
+   "3cdecff5f45fad2e3e37d4e5bddd6d05696395cef92c2d8a7525cf6e37882ac7",
+   "888afd56e0845c24a91ed1ab0b280b0e6e028d46dc9c13f84bf8b8a53f25819c",
+   "7ba1a226eee242fe50655fb260a3da8e676dccf80dabd6117d7b9ff13e079be1",
+   "ac1f4b76bc6d8abee68543f9f221d8916249497b811f9757b0a40ed4dec31619",
+   "f66a2b691499c357790e6d21be145b9acde38f21533708852891ad171352e50b",
+   "59d2058bdf30a5291c32464fbe6828105a9a2f244f0cc7a156016b8b5d24762c",
+   "9f36beeda784b18a2bca90e88a360d3c2337670d38ab7476d1f484506aefc5fa",
+   "9f1a5267792629c6b26c22af04066665199371e3504b76416a0ccc9eba3c91d7"
+  ],
+  "testsrc:1920x1080:160 80": [
+   "d3fd6b1e11adc62abc1f325acd27f870d5ddaf6eb0a0bbadc5f423844ec1e615",
+   "778a75fc5dd43a1df81718d847937f5ce0db26a4900bbfa1b72522526519b203"
+  ],
+  "testsrc:1920x1080:160 5": [
+   "500976b7ea656b96ade4cc8c7c717c3cbc033e46b45c6d2a0bcd303e199f8cb3",
+   "eae98901dd92949518d2e01d896f3ae3f2a8f6dbecf68fac34605ae71fe1003d",
+   "23fd88aa6ee9eda32d9601238754dcb70c76a24b4100107a02fabc12d8d841e7",
+   "c470a181c8e688e2153355523d73387c0ce825774da21863087723cb9c60f44d",
+   "964b29e036de8196dd5aeb8f49f8a36ca531c40d2157e07ffab558451b6cf308",
+   "e7d471d6c650eb9574cf2b0e778088af7ba5341d5daf9d3edb19599197d09807",
+   "2bd7cf2071d8ee5a25abbaa084010eb3309d8d1704cfdb1b2745eb7e7a7e0cca",
+   "5ddb5936009c26b5920ab1216511472b24bd850f263ce71cdc02cfe14445611a",
+   "71e12f9b10cf505a765dc71ea08304698593dfc6778dc6bb0c77de286616de6d",
+   "0b6afc1faf98b3dd93e7beebb29ec022903982d0ab2c717a34f1b76586cadac0",
+   "761b5047310c628244a9b3ff16cad2feb806a10b2c97cdaee53698d00c01d8f8",
+   "1e8008d94362485db06405475a5189f3489edd211aae89a8d9820241db70b4dc",
+   "d7d88dd15c164107f1d3f6135bb5c0c5d2b25fe8fdf5c720584f0ffa05b510f3",
+   "b2ee2749780653de18178b43be5cefe7b3e4a2fc2d2cd62092c5f391a1fc3446",
+   "4c9aea82393829c1304b14de9f158710af5281d1b4abcba65770b4953dd96e44",
+   "28d0bc92309cee30c76e860f85e4ec610dc2549e5fbb4f9447dc509e64818b67",
+   "0b9d541a02f29a9e91aa449b04ee040db8332225a8ce70bb2106575900291733",
+   "9ecaefaefad9ac27b684687632761113d929e92a2c9f4f83a70be18bd3dc846b",
+   "7c3c70e2ac942e4015dd40ba17ed07f6d00b9f214c6bbc9876d9aa559578823c",
+   "6d062697086605ff9c46295f7eb005e581fe58fd6c9a9d7ced3b0fbd6bc14fee",
+   "84604a79db0a0019fd18623db4f381787306f8510a5ab290dd70f1e890b5c687",
+   "562dac00c5c2022b5d6e922315de208bff43f58af2426e766f6b3d52618fdab4",
+   "d2998a5231fffa78c11ecd3a3b6877e4813ecbcfed73b4dd734efe867ef82fc2",
+   "b891b65867ad4817eed314ddddabab5b211e8239857f9fcaad23082f3733dce1",
+   "af5e9b8c2556e593488e3db9bce3159eb81cfe426d13ef9e0ab56c8e73b7616b",
+   "dcfdc4b99e3c83388e2902439beccf6e849895206cb4998babb9328268342a74",
+   "3dd24e6b907dda754f73b10662d3913c5459dd3603bd316c1f7af9feeb8fef0e",
+   "629a4674c930ae75181665ebc5a133b67809cd2270d7ff1ab60bee0f922e480e",
+   "11ace715e47a6b181d90bc31f2a331ee68a693c56a215dcec8192e62d263d7fd",
+   "d3d3091ec05c2a7bf9d086f013ddcee49af2a3718464eb83f24fd2ba6f0ddb0d",
+   "4008c04296bfbc33db434fed289e9b8e7a1179117e6991377282ed53577afeef",
+   "fa8770ed910224e47c8a0a84ae278869014ac36db9ee9196384617167c659931"
+  ]
+ },
+ "stan_po": {
+  "czas": "2026-12-26 13:11:50",
+  "gpu": {
+   "temperature.gpu": "43",
+   "clocks.sm": "780",
+   "clocks.mem": "6001",
+   "power.draw": "20.72",
+   "utilization.gpu": "1",
+   "memory.used": "564",
+   "clocks_event_reasons.active": "0x0000000000000001"
+  },
+  "zasilacz": true,
+  "bateria_proc": 100,
+  "ram_wolny_MB": 2081,
+  "cpu_proc": 3.4
+ },
+ "ukonczony": true
+}

@@ -1,0 +1,122 @@
+{
+ "eksperyment": "C04",
+ "tytul": "Cały system: podział maszyny między workery",
+ "powtorzenia": 3,
+ "konfiguracje": [
+  {
+   "workery": 1,
+   "threads": 8,
+   "gop": 40,
+   "device": "omp",
+   "wejscie": "fs",
+   "seq": "testsrc:1920x1080:320"
+  },
+  {
+   "workery": 2,
+   "threads": 4,
+   "gop": 40,
+   "device": "omp",
+   "wejscie": "fs",
+   "seq": "testsrc:1920x1080:320"
+  },
+  {
+   "workery": 4,
+   "threads": 2,
+   "gop": 40,
+   "device": "omp",
+   "wejscie": "fs",
+   "seq": "testsrc:1920x1080:320"
+  },
+  {
+   "workery": 8,
+   "gop": 40,
+   "device": "cpu",
+   "wejscie": "fs",
+   "seq": "testsrc:1920x1080:320"
+  },
+  {
+   "workery": 1,
+   "gop": 40,
+   "device": "cuda",
+   "wejscie": "fs",
+   "seq": "testsrc:1920x1080:320"
+  },
+  {
+   "workery": 2,
+   "gop": 40,
+   "device": "cuda",
+   "wejscie": "fs",
+   "seq": "testsrc:1920x1080:320"
+  },
+  {
+   "workery": 3,
+   "gop": 40,
+   "device": "cuda",
+   "wejscie": "fs",
+   "seq": "testsrc:1920x1080:320"
+  }
+ ],
+ "commit": "956e2dc536d7637035923b1ec6e979edfcbbbad6",
+ "zmiany_src": [],
+ "programy": {
+  "build\\Release\\mycodec.exe": "2ad8ca27c1123f51a8b6c79cbef0472aec4b203818ee5338421726d6e46e4382"
+ },
+ "cpu": "AMD Ryzen 7 5800H with Radeon Graphics",
+ "rdzenie": [
+  8,
+  16
+ ],
+ "ram_MB": 7887,
+ "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU, 610.91, 4096 MiB, 3, 8",
+ "plan_zasilania": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)",
+ "stan_przed": {
+  "czas": "2026-12-26 13:37:30",
+  "gpu": {
+   "temperature.gpu": "40",
+   "clocks.sm": "210",
+   "clocks.mem": "405",
+   "power.draw": "6.77",
+   "utilization.gpu": "3",
+   "memory.used": "572",
+   "clocks_event_reasons.active": "0x0000000000000001"
+  },
+  "zasilacz": true,
+  "bateria_proc": 100,
+  "ram_wolny_MB": 1582,
+  "cpu_proc": 2.1
+ },
+ "uwagi": [
+  "tylko 1578 MB wolnej pamieci"
+ ],
+ "ziarno": 0,
+ "partie": 28,
+ "wzorce": {
+  "testsrc:1920x1080:320 40": [
+   "fba817977a1a6d63aa63be5b3d8f23c2cffadf2356d5d99743b160feaa02fb13",
+   "2895f0bd3c90e4ddc5d69ee7665d8d2268447ffa2b26eed8d3482bd886240255",
+   "6d5fde27b0c77d74a973a7ffbb1193cca79fe4702689a49b43d713861ab4f08b",
+   "8afa081dc4d884555a877a53991db2402199f09fb31e5f42360574ae09a19039",
+   "b0aa1d8da5e6051c92dbaf6bd9892c105a5aeee231372b0e5bfb209667f13b54",
+   "1b219ecada1e66f092856c3a0b8107e9a4232e38418a5da9062ab482055806f2",
+   "6d31d75feec98ef6cd1821738aadea502038ad1adef21598dd7344364fe30095",
+   "35674d61b565e68434797ead3be7531d902c4e0dcdccf23a6c58471ad6b03d9b"
+  ]
+ },
+ "stan_po": {
+  "czas": "2026-12-26 13:46:37",
+  "gpu": {
+   "temperature.gpu": "42",
+   "clocks.sm": "210",
+   "clocks.mem": "405",
+   "power.draw": "6.81",
+   "utilization.gpu": "4",
+   "memory.used": "580",
+   "clocks_event_reasons.active": "0x0000000000000001"
+  },
+  "zasilacz": true,
+  "bateria_proc": 100,
+  "ram_wolny_MB": 2548,
+  "cpu_proc": 9.4
+ },
+ "ukonczony": true
+}

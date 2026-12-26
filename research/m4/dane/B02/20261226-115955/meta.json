@@ -1,0 +1,336 @@
+{
+ "eksperyment": "B02",
+ "tytul": "Estymacja ruchu: promień, rozdzielczość i jądro GPU",
+ "powtorzenia": 5,
+ "konfiguracje": [
+  {
+   "tryb": "me",
+   "radius": 8,
+   "seq": "ruch:1280x720:10",
+   "device": "omp",
+   "threads": 16,
+   "simd": "avx2"
+  },
+  {
+   "tryb": "me",
+   "radius": 8,
+   "seq": "ruch:1280x720:10",
+   "device": "cuda",
+   "kernel": "global"
+  },
+  {
+   "tryb": "me",
+   "radius": 8,
+   "seq": "ruch:1280x720:10",
+   "device": "cuda",
+   "kernel": "shared"
+  },
+  {
+   "tryb": "me",
+   "radius": 8,
+   "seq": "ruch:1280x720:10",
+   "device": "cuda",
+   "kernel": "vsad"
+  },
+  {
+   "tryb": "me",
+   "radius": 16,
+   "seq": "ruch:1280x720:10",
+   "device": "omp",
+   "threads": 16,
+   "simd": "avx2"
+  },
+  {
+   "tryb": "me",
+   "radius": 16,
+   "seq": "ruch:1280x720:10",
+   "device": "cuda",
+   "kernel": "global"
+  },
+  {
+   "tryb": "me",
+   "radius": 16,
+   "seq": "ruch:1280x720:10",
+   "device": "cuda",
+   "kernel": "shared"
+  },
+  {
+   "tryb": "me",
+   "radius": 16,
+   "seq": "ruch:1280x720:10",
+   "device": "cuda",
+   "kernel": "vsad"
+  },
+  {
+   "tryb": "me",
+   "radius": 32,
+   "seq": "ruch:1280x720:10",
+   "device": "omp",
+   "threads": 16,
+   "simd": "avx2"
+  },
+  {
+   "tryb": "me",
+   "radius": 32,
+   "seq": "ruch:1280x720:10",
+   "device": "cuda",
+   "kernel": "global"
+  },
+  {
+   "tryb": "me",
+   "radius": 32,
+   "seq": "ruch:1280x720:10",
+   "device": "cuda",
+   "kernel": "shared"
+  },
+  {
+   "tryb": "me",
+   "radius": 32,
+   "seq": "ruch:1280x720:10",
+   "device": "cuda",
+   "kernel": "vsad"
+  },
+  {
+   "tryb": "me",
+   "radius": 8,
+   "seq": "ruch:1920x1080:10",
+   "device": "omp",
+   "threads": 16,
+   "simd": "avx2"
+  },
+  {
+   "tryb": "me",
+   "radius": 8,
+   "seq": "ruch:1920x1080:10",
+   "device": "cuda",
+   "kernel": "global"
+  },
+  {
+   "tryb": "me",
+   "radius": 8,
+   "seq": "ruch:1920x1080:10",
+   "device": "cuda",
+   "kernel": "shared"
+  },
+  {
+   "tryb": "me",
+   "radius": 8,
+   "seq": "ruch:1920x1080:10",
+   "device": "cuda",
+   "kernel": "vsad"
+  },
+  {
+   "tryb": "me",
+   "radius": 16,
+   "seq": "ruch:1920x1080:10",
+   "device": "omp",
+   "threads": 16,
+   "simd": "avx2"
+  },
+  {
+   "tryb": "me",
+   "radius": 16,
+   "seq": "ruch:1920x1080:10",
+   "device": "cuda",
+   "kernel": "global"
+  },
+  {
+   "tryb": "me",
+   "radius": 16,
+   "seq": "ruch:1920x1080:10",
+   "device": "cuda",
+   "kernel": "shared"
+  },
+  {
+   "tryb": "me",
+   "radius": 16,
+   "seq": "ruch:1920x1080:10",
+   "device": "cuda",
+   "kernel": "vsad"
+  },
+  {
+   "tryb": "me",
+   "radius": 32,
+   "seq": "ruch:1920x1080:10",
+   "device": "omp",
+   "threads": 16,
+   "simd": "avx2"
+  },
+  {
+   "tryb": "me",
+   "radius": 32,
+   "seq": "ruch:1920x1080:10",
+   "device": "cuda",
+   "kernel": "global"
+  },
+  {
+   "tryb": "me",
+   "radius": 32,
+   "seq": "ruch:1920x1080:10",
+   "device": "cuda",
+   "kernel": "shared"
+  },
+  {
+   "tryb": "me",
+   "radius": 32,
+   "seq": "ruch:1920x1080:10",
+   "device": "cuda",
+   "kernel": "vsad"
+  }
+ ],
+ "commit": "956e2dc536d7637035923b1ec6e979edfcbbbad6",
+ "zmiany_src": [],
+ "programy": {
+  "build\\Release\\mycodec.exe": "2ad8ca27c1123f51a8b6c79cbef0472aec4b203818ee5338421726d6e46e4382"
+ },
+ "cpu": "AMD Ryzen 7 5800H with Radeon Graphics",
+ "rdzenie": [
+  8,
+  16
+ ],
+ "ram_MB": 7887,
+ "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU, 610.91, 4096 MiB, 3, 8",
+ "plan_zasilania": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)",
+ "stan_przed": {
+  "czas": "2026-12-26 11:59:55",
+  "gpu": {
+   "temperature.gpu": "40",
+   "clocks.sm": "210",
+   "clocks.mem": "405",
+   "power.draw": "6.70",
+   "utilization.gpu": "0",
+   "memory.used": "501",
+   "clocks_event_reasons.active": "0x0000000000000001"
+  },
+  "zasilacz": true,
+  "bateria_proc": 100,
+  "ram_wolny_MB": 3303,
+  "cpu_proc": 1.1
+ },
+ "uwagi": [],
+ "ziarno": 0,
+ "pauza_s": 0.3,
+ "sha256": {
+  "me ruch:1920x1080:10 8": "44a19a1bd34dfc8e6cb8a51f863ed3ea7959b6f6bd4e746130611fc3fb66f711",
+  "me ruch:1280x720:10 8": "e9bd86ae69ecd33dfd5b38161e6ff1164c7e0c45065efc655bd7a22c160e01b1",
+  "me ruch:1920x1080:10 16": "f82d4159c2b551d913275b567ab9d254630968964d1bbea71e636f76dee4521b",
+  "me ruch:1280x720:10 16": "975a2389e66860fc0deec61b102519969ddf8cc2d24ba9b7b5abcbede9c03202",
+  "me ruch:1280x720:10 32": "a0bf840e4b50c9a700440b2285d842fdd1382301e452054577c61da2da6b2c33",
+  "me ruch:1920x1080:10 32": "0659faf2697a2a69f00b2949dafac0aff6a99438e0f9d6a47a89e35fd6fb939c"
+ },
+ "stany": [
+  {
+   "czas": "2026-12-26 11:59:55",
+   "gpu": {
+    "temperature.gpu": "40",
+    "clocks.sm": "210",
+    "clocks.mem": "405",
+    "power.draw": "6.70",
+    "utilization.gpu": "0",
+    "memory.used": "501",
+    "clocks_event_reasons.active": "0x0000000000000001"
+   },
+   "zasilacz": true,
+   "bateria_proc": 100,
+   "ram_wolny_MB": 3313,
+   "cpu_proc": 4.0
+  },
+  {
+   "czas": "2026-12-26 12:00:10",
+   "gpu": {
+    "temperature.gpu": "43",
+    "clocks.sm": "1485",
+    "clocks.mem": "6001",
+    "power.draw": "17.14",
+    "utilization.gpu": "1",
+    "memory.used": "512",
+    "clocks_event_reasons.active": "0x0000000000000001"
+   },
+   "zasilacz": true,
+   "bateria_proc": 100,
+   "ram_wolny_MB": 3288,
+   "cpu_proc": 0.0
+  },
+  {
+   "czas": "2026-12-26 12:00:26",
+   "gpu": {
+    "temperature.gpu": "45",
+    "clocks.sm": "1950",
+    "clocks.mem": "6001",
+    "power.draw": "27.53",
+    "utilization.gpu": "0",
+    "memory.used": "506",
+    "clocks_event_reasons.active": "0x0000000000000000"
+   },
+   "zasilacz": true,
+   "bateria_proc": 100,
+   "ram_wolny_MB": 3291,
+   "cpu_proc": 0.7
+  },
+  {
+   "czas": "2026-12-26 12:00:41",
+   "gpu": {
+    "temperature.gpu": "50",
+    "clocks.sm": "1972",
+    "clocks.mem": "6001",
+    "power.draw": "44.78",
+    "utilization.gpu": "62",
+    "memory.used": "506",
+    "clocks_event_reasons.active": "0x0000000000000000"
+   },
+   "zasilacz": true,
+   "bateria_proc": 100,
+   "ram_wolny_MB": 3287,
+   "cpu_proc": 1.9
+  },
+  {
+   "czas": "2026-12-26 12:00:56",
+   "gpu": {
+    "temperature.gpu": "46",
+    "clocks.sm": "1485",
+    "clocks.mem": "6001",
+    "power.draw": "23.85",
+    "utilization.gpu": "0",
+    "memory.used": "508",
+    "clocks_event_reasons.active": "0x0000000000000001"
+   },
+   "zasilacz": true,
+   "bateria_proc": 100,
+   "ram_wolny_MB": 3288,
+   "cpu_proc": 1.2
+  },
+  {
+   "czas": "2026-12-26 12:01:11",
+   "gpu": {
+    "temperature.gpu": "47",
+    "clocks.sm": "1485",
+    "clocks.mem": "6001",
+    "power.draw": "15.96",
+    "utilization.gpu": "25",
+    "memory.used": "508",
+    "clocks_event_reasons.active": "0x0000000000000000"
+   },
+   "zasilacz": true,
+   "bateria_proc": 100,
+   "ram_wolny_MB": 3282,
+   "cpu_proc": 5.7
+  }
+ ],
+ "stan_po": {
+  "czas": "2026-12-26 12:01:27",
+  "gpu": {
+   "temperature.gpu": "49",
+   "clocks.sm": "1972",
+   "clocks.mem": "6001",
+   "power.draw": "25.77",
+   "utilization.gpu": "0",
+   "memory.used": "508",
+   "clocks_event_reasons.active": "0x0000000000000000"
+  },
+  "zasilacz": true,
+  "bateria_proc": 100,
+  "ram_wolny_MB": 3282,
+  "cpu_proc": 5.0
+ },
+ "ukonczony": true
+}
