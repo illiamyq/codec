@@ -1,0 +1,4 @@
+\paragraph{Cel.} Zmierzyć czas całego procesu i pamięć dla filmu 1080p od 1 do 60 s, czytanego klatka po klatce bez wczytywania do RAM.
+\paragraph{Hipoteza.} Czas rośnie liniowo z długością, a pamięć jest stała. Przy długim filmie CUDA ogranicza czytanie wejścia, a nie karta.
+\paragraph{Konfiguracja.} 8 konfiguracji, 3 powtórzeń. urządzenie: omp, cuda; wejście: film:1920x1080:30, film:1920x1080:300, film:1920x1080:900, film:1920x1080:1800; wątki: 16; sloty: 3; rle: cpu.
+Polecenie: \texttt{python research/m4/run.py A12}.

@@ -1,6 +1,6 @@
 \section{Jak powtórzyć badania}
 Windows 11, Visual Studio 2022, CUDA Toolkit, Nsight Systems, Nsight Compute, FFmpeg, Docker (tylko część C) oraz Python z pakietami
-\texttt{numpy pandas psutil} i \texttt{cluster/requirements.txt}. W PowerShell, w katalogu repozytorium:
+\texttt{numpy pandas matplotlib psutil httpx} i \texttt{cluster/requirements.txt}. W PowerShell, w katalogu repozytorium:
 \begin{verbatim}
 .\research\m4\zbuduj.ps1                  kompilacja: pomiar, NVTX, wersje z tagow
 python research\m4\proba.py               test narzedzi (360p)
@@ -8,7 +8,12 @@ python research\m4\run.py                 lista eksperymentow i ich stan
 python research\m4\run.py A02             pomiar czasu i zasobow
 python research\m4\profil.py N01          Nsight Systems / Nsight Compute
 python research\m4\klaster.py C01         klaster
+python research\m4\kontrola_c01.py        proba kontrolna do C01
 python research\m4\dokument.py            tabele do raportu
+python research\m4\wyniki.py              tabele CSV i wykresy PNG
+python research\m4\czysc.py               usuwa wygenerowane wejscia (kilka GB)
 \end{verbatim}
+Same tabele i wykresy z zapisanych danych odtwarzają \texttt{dokument.py} i \texttt{wyniki.py}, bez kompilacji kodera i bez GPU.
+
 Wejścia powstają automatycznie w \texttt{data/m4}: FFmpeg \texttt{testsrc} i \texttt{testsrc2}, przejazd po zdjęciu z systemu Windows oraz
 szum z generatora o stałym ziarnie. Surowe raporty Nsight zostają w \texttt{build/m4\_prof}.

@@ -3,6 +3,12 @@
 \paragraph{Wyniki.}
 \wyniki{A03}
 \paragraph{Analiza.}
-\doUzupelnienia{co wynika z liczb, czy hipoteza się potwierdziła, dlaczego, co mogło zaburzyć pomiar}
+Hipoteza: potwierdzona.
+\begin{itemize}
+\item Przy stałej pracy na wątek czas powinien stać na 117 ms. Rośnie do 166 ms przy 4 wątkach, 284 ms przy 8 i 641 ms przy 16.
+\item Efektywność słabego skalowania: 0,90 dla 2 wątków, 0,71 dla 4, 0,41 dla 8 i 0,18 dla 16.
+\item Przyspieszenie skalowane nie przekracza 3,3 razy (przy 6 i 8 wątkach).
+\end{itemize}
+Prawo Gustafsona zakłada, że część sekwencyjna nie rośnie z rozmiarem problemu. Tutaj rośnie: pobranie klatki, sklejanie segmentów i zapis są proporcjonalne do liczby pikseli. Do tego wszystkie wątki dzielą jedno pasmo RAM.
 \paragraph{Wniosek.}
-\doUzupelnienia{jedno zdanie i jego skutek dla projektu}
+Większy obraz nie ratuje skalowania OpenMP. To ograniczenie implementacji i pamięci, a nie zbyt małego zadania.

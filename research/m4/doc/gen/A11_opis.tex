@@ -1,0 +1,4 @@
+\paragraph{Cel.} Sprawdzić, czy przyspieszenie i czas na piksel utrzymują się do 8K: po 10 klatek, czytanych bez wczytywania całości do RAM.
+\paragraph{Hipoteza.} CUDA utrzymuje czas na piksel do 8K, a przyspieszenie OpenMP dalej spada, bo bufory są coraz większe od pamięci L3.
+\paragraph{Konfiguracja.} 12 konfiguracji, 5 powtórzeń. urządzenie: cpu, omp, cuda; wejście: film:1280x720:10, film:1920x1080:10, film:3840x2160:10, film:7680x4320:10; wątki: 16; sloty: 3; rle: cpu.
+Polecenie: \texttt{python research/m4/run.py A11}.

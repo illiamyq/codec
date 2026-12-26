@@ -1,0 +1,14 @@
+\begin{center}\footnotesize\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
+\begin{tabular}{lllllrrrrrrr}\toprule
+wariant & urządzenie & wątki & sloty & rle & pętla [ms] & IQR & $S$ & 95\% PU & proces [ms] & zajęte rdzenie & RAM [MB] \\ \midrule
+v4-gpu-podstawy & cuda & -- & -- & -- & 405 & 7{,}68 & 2{,}75 & 2{,}69--2{,}84 & 532 & 12{,}67 & 146 \\
+final & cpu & -- & -- & -- & 1\,115 & 42{,}97 & 1{,}00 & 0{,}959--1{,}04 & 1\,339 & 0{,}996 & 237 \\
+v5-gpu-potok & cuda & -- & 1 & -- & 158 & 4{,}81 & 7{,}07 & 6{,}95--7{,}42 & 488 & 6{,}61 & 332 \\
+final & cuda & -- & 3 & cpu & 93{,}13 & 5{,}70 & 11{,}97 & 11{,}40--12{,}46 & 434 & 5{,}12 & 358 \\
+final & omp & 16 & -- & -- & 292 & 7{,}46 & 3{,}82 & 3{,}71--3{,}95 & 508 & 9{,}56 & 239 \\
+krok-openmp & omp & 16 & -- & -- & 529 & 6{,}01 & 2{,}11 & 2{,}07--2{,}17 & 547 & 14{,}82 & 52{,}19 \\
+v5-gpu-potok & cuda & -- & 3 & -- & 107 & 5{,}34 & 10{,}41 & 10{,}26--11{,}16 & 441 & 5{,}60 & 358 \\
+v6-gpu-dct-shared & cuda & -- & 3 & -- & 95{,}03 & 5{,}89 & 11{,}73 & 11{,}29--12{,}40 & 431 & 5{,}26 & 358 \\
+final & cuda & -- & 3 & gpu & 123 & 4{,}60 & 9{,}09 & 8{,}84--9{,}49 & 467 & 5{,}80 & 367 \\
+\bottomrule\end{tabular}}\end{center}
+\zrodlo{A01/20261226-114301}{956e2dc}{brak}

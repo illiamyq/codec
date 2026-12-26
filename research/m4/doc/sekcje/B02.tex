@@ -3,6 +3,13 @@
 \paragraph{Wyniki.}
 \wyniki{B02}
 \paragraph{Analiza.}
-\doUzupelnienia{co wynika z liczb, czy hipoteza się potwierdziła, dlaczego, co mogło zaburzyć pomiar}
+Hipoteza: potwierdzona.
+\begin{itemize}
+\item 1080p, promień 16: AVX2 na 16 wątkach 94 ms, jądro w pamięci globalnej 239 ms, w pamięci współdzielonej 54 ms, z instrukcją vsad 21 ms.
+\item Naiwna wersja GPU jest 2,5 razy wolniejsza od dobrego kodu CPU. Najlepsza jest 4,5 raza szybsza od CPU i 11,6 razy szybsza od naiwnej.
+\item Podwojenie promienia wydłuża przeszukiwanie 3,0 do 4,3 razy w 1080p, przy teoretycznych 3,8 i 3,9.
+\item Cała pętla skraca się tylko z 235 do 139 ms (1,7 razy). Przy promieniu 8 jądro to 5,5 z 117 ms, reszta to czytanie plików, residuum i PSNR na jednym wątku.
+\end{itemize}
+Pamięć współdzielona trzyma okno referencyjne blisko jednostek obliczeniowych, a vsad liczy cztery różnice jedną instrukcją. Po takim przyspieszeniu działa prawo Amdahla: niezrównoleglona reszta trwa ok. 115 ms niezależnie od jądra. Wersja shared zmienia naraz dostęp do pamięci i podział pracy na wątki, więc zysku nie przypisujemy samej pamięci.
 \paragraph{Wniosek.}
-\doUzupelnienia{jedno zdanie i jego skutek dla projektu}
+O wyniku GPU decyduje sposób użycia pamięci, a nie samo przeniesienie kodu na kartę. Następny krok w części B to reszta pętli, a nie jądro.

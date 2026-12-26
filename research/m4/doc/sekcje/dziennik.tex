@@ -9,3 +9,24 @@ Wpisy dodajemy na końcu, po każdej sesji: co zrobiono, w jakim celu, co wyszł
 \item[Wyniki.] Badań nie uruchamiano. Narzędzia sprawdzono krótką próbą na 360p, której wyniki nie wchodzą do raportu.
 \item[Następny krok.] Odblokować liczniki GPU dla Nsight Compute i wykonać A02, A05 i N01.
 \end{description}
+
+\subsection*{26.12.2026: właściwe pomiary części A, B i C}
+\begin{description}
+\item[Co zrobiono.] Wykonano 16 z 19 eksperymentów. Dodano próbę kontrolną do C01 (\texttt{kontrola\_c01.py}), wznawianie sesji klastra
+      (\texttt{-{}-wznow}) oraz tabele i wykresy (\texttt{wyniki.py}).
+\item[Cel.] Sprawdzić hipotezy zapisane 23.12 i ustalić, co ogranicza każdy wariant.
+\item[Wyniki.] Potwierdzono 11 hipotez, 4 częściowo, jedną obalono: klaster na jednej maszynie nie skaluje się liniowo.
+\item[Problemy.] Pierwszy pomiar C01 przerwał brak pamięci. Zastępczy \texttt{fakeredis} zwalniał z każdą partią, więc jego wyniki
+      odrzucono i powtórzono pomiar na prawdziwym Redisie. N03, N04 i N05 blokuje brak dostępu do liczników GPU.
+\item[Następny krok.] Odblokować liczniki GPU i wykonać N03, N04 i N05. Zmierzyć klaster na kilku komputerach.
+\end{description}
+
+\subsection*{26.12.2026: skalowanie całego systemu}
+\begin{description}
+\item[Co zrobiono.] Dodano i wykonano A11, A12 oraz C03, C04, C05 i C06. Klaster przerywa pomiar przy małej ilości RAM, a wejścia
+      usuwa \texttt{czysc.py}.
+\item[Cel.] Pierwsza seria kończyła się na 4K, 120 klatkach i stałej partii w klastrze. Brakowało 8K, długiego filmu i słabego skalowania.
+\item[Wyniki.] Trzy hipotezy potwierdzone, dwie częściowo, jedna obalona (4K skaluje się w klastrze tak jak 1080p). Koder skaluje się do 8K
+      i 60\,s, a klaster na jednej maszynie przegrywa z jednym procesem.
+\item[Następny krok.] Czytać wejście z wyprzedzeniem w osobnym wątku i usunąć sekwencyjne cięcie w koordynatorze.
+\end{description}

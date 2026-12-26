@@ -1,0 +1,12 @@
+\begin{center}\footnotesize\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
+\begin{tabular}{lllrrrrrr}\toprule
+urządzenie & wątki & workery & partia [ms] & IQR & $S$ & 95\% PU & zajętość & zadanie [ms] \\ \midrule
+cpu & -- & 8 & 3\,636 & 21{,}21 & 1{,}10 & 1{,}08--1{,}11 & 0{,}947 & 3\,375 \\
+cuda & -- & 1 & 3\,764 & 63{,}73 & 1{,}06 & 1{,}02--1{,}07 & 0{,}980 & 289 \\
+cuda & -- & 2 & 2\,571 & 102 & 1{,}55 & 1{,}53--1{,}70 & 0{,}944 & 345 \\
+cuda & -- & 3 & 2\,076 & 80{,}82 & 1{,}92 & 1{,}85--2{,}04 & 0{,}864 & 380 \\
+omp & 2 & 4 & 3\,572 & 57{,}60 & 1{,}12 & 1{,}09--1{,}15 & 0{,}952 & 1\,620 \\
+omp & 4 & 2 & 3\,778 & 64{,}86 & 1{,}05 & 1{,}04--1{,}10 & 0{,}949 & 837 \\
+omp & 8 & 1 & 3\,985 & 36{,}87 & 1{,}00 & 0{,}982--1{,}02 & 0{,}984 & 453 \\
+\bottomrule\end{tabular}}\end{center}
+\zrodlo{C04/20261226-133730}{956e2dc}{tylko 1578 MB wolnej pamieci}

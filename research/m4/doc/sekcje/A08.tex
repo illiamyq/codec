@@ -3,6 +3,12 @@
 \paragraph{Wyniki.}
 \wyniki{A08}
 \paragraph{Analiza.}
-\doUzupelnienia{co wynika z liczb, czy hipoteza się potwierdziła, dlaczego, co mogło zaburzyć pomiar}
+Hipoteza: potwierdzona.
+\begin{itemize}
+\item RLE na CPU: 1 wątek 167 ms, 2 wątki 117 ms, 4 wątki 95 ms, 6 wątków 90 ms. Od 6 do 16 wątków czas się nie zmienia (90 do 91 ms).
+\item RLE na GPU: 1 wątek 153 ms, 16 wątków 118 ms.
+\item CUDA z jednym wątkiem CPU (167 ms) jest nadal 1,8 razy szybsza niż OpenMP na 16 wątkach (292 ms w A01).
+\end{itemize}
+Przy jednym wątku entropia trwa dłużej niż praca karty i to CPU ogranicza potok: karta stoi przez 86 ms z 177 (N01). Od 6 wątków entropia mieści się w czasie pracy karty.
 \paragraph{Wniosek.}
-\doUzupelnienia{jedno zdanie i jego skutek dla projektu}
+Wariant końcowy potrzebuje ok. 6 wątków CPU, reszta procesora jest wolna. Jedna karta nie zastępuje CPU, tylko z nim współpracuje.

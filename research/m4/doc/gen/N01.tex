@@ -1,0 +1,39 @@
+\begin{description}\itemsep0pt
+\item[(1)] wejście=testsrc:1920x1080:30 sloty=1 rle=cpu
+\item[(2)] wejście=testsrc:1920x1080:30 sloty=3 rle=cpu
+\item[(3)] wejście=testsrc:1920x1080:30 sloty=3 rle=gpu
+\item[(4)] wejście=testsrc:1920x1080:30 wątki=1 sloty=3 rle=cpu
+\item[(5)] wejście=testsrc:3840x2160:30 sloty=3 rle=cpu
+\end{description}
+\begin{center}\footnotesize\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
+\begin{tabular}{lrrrrr}\toprule
+metryka & (1) & (2) & (3) & (4) & (5) \\ \midrule
+okno\_gpu\_ms & 158 & 99{,}82 & 132 & 177 & 421 \\
+gpu\_zajete\_ms & 91{,}04 & 93{,}24 & 85{,}73 & 91{,}48 & 410 \\
+gpu\_bezczynne\_ms & 67{,}73 & 6{,}48 & 46{,}44 & 85{,}56 & 11{,}47 \\
+h2d\_ms & 27{,}99 & 30{,}07 & 28{,}00 & 28{,}14 & 179 \\
+d2h\_ms & 28{,}52 & 28{,}51 & 4{,}83 & 28{,}53 & 115 \\
+jadra\_ms & 34{,}53 & 34{,}56 & 52{,}88 & 34{,}66 & 120 \\
+nakl\_kopie\_jadra\_ms & 0 & 0 & 0 & 0 & 0 \\
+nakl\_h2d\_d2h\_ms & 0 & 0 & 0 & 0 & 0 \\
+nakl\_gpu\_cpu\_ms & 0 & 66{,}22 & 0{,}851 & 82{,}53 & 280 \\
+praca\_cpu\_ms & 60{,}54 & 72{,}84 & 40{,}69 & 177 & 298 \\
+czekanie\_cpu\_ms & 89{,}45 & 16{,}29 & 80{,}47 & 1{,}83 & 109 \\
+h2d\_GBps & 6{,}67 & 6{,}21 & 6{,}67 & 6{,}63 & 4{,}18 \\
+h2d\_MB & 187 & 187 & 187 & 187 & 746 \\
+d2h\_GBps & 6{,}59 & 6{,}59 & 6{,}46 & 6{,}59 & 6{,}52 \\
+d2h\_MB & 188 & 188 & 31{,}22 & 188 & 746 \\
+jadro.k\_dct\_shared\_ms & 0{,}236 & 0{,}236 & 0{,}236 & 0{,}236 & 0{,}753 \\
+jadro.k\_dpcm\_ms & 0{,}144 & 0{,}144 & 0{,}144 & 0{,}144 & 0{,}450 \\
+jadro.k\_quantize\_ms & 0{,}276 & 0{,}276 & 0{,}276 & 0{,}276 & 0{,}851 \\
+jadro.k\_rgb\_to\_ycbcr\_ms & 0{,}077 & 0{,}077 & 0{,}078 & 0{,}077 & 0{,}292 \\
+jadro.k\_split\_blocks\_ms & 0{,}135 & 0{,}135 & 0{,}135 & 0{,}135 & 0{,}479 \\
+jadro.k\_subsample\_ms & 0{,}035 & 0{,}035 & 0{,}035 & 0{,}035 & 0{,}122 \\
+jadro.k\_zigzag\_ms & 0{,}247 & 0{,}247 & 0{,}247 & 0{,}247 & 0{,}761 \\
+t.petla & 161 & 103 & 134 & 189 & 431 \\
+jadro.DeviceScanInitKernel\_ms & -- & -- & 0{,}001 & -- & -- \\
+jadro.DeviceScanKernel\_ms & -- & -- & 0{,}004 & -- & -- \\
+jadro.k\_compact\_ms & -- & -- & 0{,}097 & -- & -- \\
+jadro.k\_rle\_ms & -- & -- & 0{,}486 & -- & -- \\
+\bottomrule\end{tabular}}\end{center}
+\zrodlo{N01/20261226-113918}{956e2dc}{brak}

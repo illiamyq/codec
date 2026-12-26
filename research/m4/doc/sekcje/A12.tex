@@ -1,0 +1,16 @@
+\subsection{A12. Długość filmu do 60 s, czytanie z dysku}\label{sec:A12}
+\opis{A12}
+\paragraph{Wyniki.}
+\wyniki{A12}
+\paragraph{Analiza.}
+Hipoteza: potwierdzona.
+\begin{itemize}
+\item Film 60 s (1800 klatek 1080p): CUDA 15,2 s, OpenMP 25,6 s. To 118 i 70 klatek na sekundę, czyli szybciej niż czas rzeczywisty.
+\item Od 10 s filmu czas CUDA rośnie proporcjonalnie: 8,9, 8,6 i 8,5 ms na klatkę dla 10, 30 i 60 s.
+\item Pamięć nie zależy od długości: ok. 165 MB z CUDA i ok. 45 MB z OpenMP, zarówno dla 1 s, jak i 60 s.
+\item Czytanie pliku zajmuje 12,1 z 15,1 s pętli CUDA, czyli 80\%.
+\item Przewaga CUDA nad OpenMP to 1,7 raza przy 60 s. Bez czytania z dysku, w A01, było to 3,1 raza.
+\end{itemize}
+Koder czyta klatkę po klatce, więc długość filmu nie zwiększa pamięci. Czytanie robi ten sam wątek, który zleca pracę karcie, więc karta czeka na dane. Pliki 30 i 60 s mają 2,8 i 5,6 GB, więc część odczytu idzie z dysku. Stąd większy rozrzut przy 10 i 30 s, do ok. 1 s.
+\paragraph{Wniosek.}
+Dla długiego filmu wąskim gardłem nie jest już kodowanie, tylko wczytywanie. Największy zysk dałby osobny wątek czytający z wyprzedzeniem albo skompresowane wejście.

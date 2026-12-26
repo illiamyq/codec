@@ -3,6 +3,13 @@
 \paragraph{Wyniki.}
 \wyniki{A05}
 \paragraph{Analiza.}
-\doUzupelnienia{co wynika z liczb, czy hipoteza się potwierdziła, dlaczego, co mogło zaburzyć pomiar}
+Hipoteza: potwierdzona częściowo.
+\begin{itemize}
+\item CPU i CUDA skalują się w przybliżeniu liniowo: od 720p do 4K wariant końcowy potrzebuje 1,5 do 1,7 ms na megapiksel, a CPU 17 do 18,5 ms.
+\item OpenMP nie jest liniowe: 3,5 ms na megapiksel w 720p i 6,1 ms w 4K. Przyspieszenie względem CPU spada z 5,2 do 2,8 razy.
+\item Sama pętla: CUDA wygrywa z OpenMP w każdej rozdzielczości, od 1,4 razy w 360p do 3,8 razy w 4K.
+\item Cały proces: w 360p OpenMP 66 ms, CUDA 171 ms; w 720p 203 i 267 ms; w 1080p 519 i 438 ms; w 4K 2348 i 1375 ms.
+\end{itemize}
+Koszt OpenMP na piksel rośnie, gdy bufory klatki przestają mieścić się w pamięci podręcznej L3 (16 MB). Same bloki float zajmują 12,5 MB w 1080p i 50 MB w 4K. CUDA traci na małych obrazach przez stały koszt startu, ok. 130 ms.
 \paragraph{Wniosek.}
-\doUzupelnienia{jedno zdanie i jego skutek dla projektu}
+Dla 30 klatek granica opłacalności GPU leży między 720p a 1080p. Pytanie, czy GPU jest szybsze, nie ma jednej odpowiedzi bez podania rozmiaru zadania.

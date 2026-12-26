@@ -3,6 +3,13 @@
 \paragraph{Wyniki.}
 \wyniki{N02}
 \paragraph{Analiza.}
-\doUzupelnienia{co wynika z liczb, czy hipoteza się potwierdziła, dlaczego, co mogło zaburzyć pomiar}
+Hipoteza: potwierdzona częściowo.
+\begin{itemize}
+\item Pamięć karty rośnie liniowo z liczbą slotów: 38,6 MB na slot w 1080p i 153 MB w 4K. Pamięć przypięta: 12,5 i 49,8 MB na slot.
+\item To zgadza się z modelem 18,5 N i 6 N bajtów na slot (N to liczba pikseli po dopełnieniu).
+\item RLE na GPU zwiększa zużycie pamięci karty 1,7 razy, a nie wielokrotnie, jak zakładaliśmy.
+\item Największa konfiguracja (4K, 8 slotów, RLE na GPU) zajmuje 2,0 GB z 4 GB karty.
+\end{itemize}
+Każdy slot ma własny komplet buforów, więc wzór wynika wprost z konstruktora GpuPipeline. Bufory symboli RLE mają rozmiar na najgorszy przypadek, 64 symbole na blok, i to one podnoszą zużycie.
 \paragraph{Wniosek.}
-\doUzupelnienia{jedno zdanie i jego skutek dla projektu}
+Trzy sloty w 4K to 460 MB pamięci karty, więc pamięć nie jest ograniczeniem wariantu końcowego.

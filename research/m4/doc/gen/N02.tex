@@ -1,0 +1,22 @@
+\begin{description}\itemsep0pt
+\item[(1)] wejście=testsrc:1920x1080:30 sloty=1 rle=cpu
+\item[(2)] wejście=testsrc:1920x1080:30 sloty=1 rle=gpu
+\item[(3)] wejście=testsrc:1920x1080:30 sloty=3 rle=cpu
+\item[(4)] wejście=testsrc:1920x1080:30 sloty=3 rle=gpu
+\item[(5)] wejście=testsrc:1920x1080:30 sloty=8 rle=cpu
+\item[(6)] wejście=testsrc:1920x1080:30 sloty=8 rle=gpu
+\item[(7)] wejście=testsrc:3840x2160:30 sloty=1 rle=cpu
+\item[(8)] wejście=testsrc:3840x2160:30 sloty=1 rle=gpu
+\item[(9)] wejście=testsrc:3840x2160:30 sloty=3 rle=cpu
+\item[(10)] wejście=testsrc:3840x2160:30 sloty=3 rle=gpu
+\item[(11)] wejście=testsrc:3840x2160:30 sloty=8 rle=cpu
+\item[(12)] wejście=testsrc:3840x2160:30 sloty=8 rle=gpu
+\end{description}
+\begin{center}\footnotesize\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
+\begin{tabular}{lrrrrrrrrrrrr}\toprule
+metryka & (1) & (2) & (3) & (4) & (5) & (6) & (7) & (8) & (9) & (10) & (11) & (12) \\ \midrule
+pinned\_szczyt\_MB & 12{,}49 & 18{,}95 & 37{,}46 & 56{,}85 & 99{,}90 & 152 & 49{,}77 & 75{,}43 & 149 & 226 & 398 & 603 \\
+vram\_szczyt\_MB & 38{,}60 & 64{,}06 & 116 & 192 & 309 & 512 & 153 & 255 & 460 & 764 & 1\,228 & 2\,036 \\
+t.petla & 157 & 137 & 105 & 127 & 104 & 130 & 626 & 449 & 434 & 425 & 429 & 421 \\
+\bottomrule\end{tabular}}\end{center}
+\zrodlo{N02/20261226-114657}{956e2dc}{brak}

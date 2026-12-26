@@ -1,0 +1,16 @@
+\subsection{A11. Rozdzielczość do 8K}\label{sec:A11}
+\opis{A11}
+\paragraph{Wyniki.}
+\wyniki{A11}
+\paragraph{Analiza.}
+Hipoteza: potwierdzona.
+\begin{itemize}
+\item CUDA utrzymuje stały koszt: 3,0 ms na megapiksel w 720p i 2,8 ms w 1080p, 4K i 8K. Klatka 8K zajmuje 93 ms.
+\item CPU na jednym wątku też jest liniowy: od 14,2 do 14,5 ms na megapiksel.
+\item OpenMP zwalnia z rozmiarem: 5,0 ms na megapiksel w 720p i 7,7 ms w 8K. Przyspieszenie spada z 2,9 do 1,9 raza.
+\item Przyspieszenie CUDA względem CPU jest stałe, ok. 5 razy (4,8 w 720p, 5,1 w 8K). To mniej niż 12 razy z A01, bo tutaj w pętli jest czytanie pliku: 72\% czasu CUDA w 8K.
+\item Szczyt RAM w 8K: 605 MB na CPU i 776 MB z CUDA, więc 8K mieści się w laptopie z 8 GB.
+\end{itemize}
+Praca karty i czytanie rosną proporcjonalnie do liczby pikseli, więc ich stosunek się nie zmienia. OpenMP traci, bo coraz większe bufory nie mieszczą się w L3 i wątki czekają na RAM. Wejście było w pamięci podręcznej systemu, więc to czytanie bez opóźnień dysku. Wejście Y4M ma już kolor YCbCr, więc nie ma tu etapu konwersji koloru.
+\paragraph{Wniosek.}
+GPU skaluje się z rozdzielczością do 8K, a OpenMP nie. Im większy obraz, tym większa przewaga karty nad wątkami CPU.

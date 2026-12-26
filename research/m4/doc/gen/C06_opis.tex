@@ -1,0 +1,4 @@
+\paragraph{Cel.} Sprawdzić skalowanie klastra dla klatki 4 razy większej niż w C01 (60 klatek 4K). Najwyżej 3 workery, żeby zmieścić się w 8 GB RAM.
+\paragraph{Hipoteza.} Przyspieszenie jest mniejsze niż w 1080p, bo klatka 4K jeszcze mocniej obciąża wspólny RAM.
+\paragraph{Konfiguracja.} 3 konfiguracji, 3 powtórzeń. urządzenie: cpu; wejście: testsrc:3840x2160:60; workery: 1, 2, 3; GOP: 10; transfer: fs.
+Polecenie: \texttt{python research/m4/klaster.py C06}.

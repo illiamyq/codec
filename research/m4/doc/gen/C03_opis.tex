@@ -1,0 +1,4 @@
+\paragraph{Cel.} Sprawdzić, czy czas partii pozostaje stały, gdy liczba klatek rośnie razem z liczbą workerów (40 klatek 1080p na worker).
+\paragraph{Hipoteza.} Efektywność spada podobnie jak w C01, bo workery na jednej maszynie dzielą RAM; cięcie wejścia rośnie liniowo z liczbą klatek.
+\paragraph{Konfiguracja.} 4 konfiguracji, 3 powtórzeń. urządzenie: cpu; wejście: testsrc:1920x1080:40, testsrc:1920x1080:80, testsrc:1920x1080:160, testsrc:1920x1080:320; workery: 1, 2, 4, 8; GOP: 10; transfer: fs.
+Polecenie: \texttt{python research/m4/klaster.py C03}.

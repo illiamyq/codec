@@ -1,0 +1,4 @@
+\paragraph{Cel.} Znaleźć najlepszy podział tej samej maszyny na workery i wątki oraz sprawdzić, ile procesów CUDA opłaca się na jednej karcie.
+\paragraph{Hipoteza.} Podział 8 rdzeni na workery i wątki prawie nie zmienia czasu, bo ogranicza RAM. Drugi worker CUDA przyspiesza, trzeci już nie.
+\paragraph{Konfiguracja.} 7 konfiguracji, 3 powtórzeń. urządzenie: omp, cpu, cuda; wejście: testsrc:1920x1080:320; wątki: 8, 4, 2; workery: 1, 2, 4, 8, 3; GOP: 40; transfer: fs.
+Polecenie: \texttt{python research/m4/klaster.py C04}.

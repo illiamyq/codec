@@ -3,6 +3,13 @@
 \paragraph{Wyniki.}
 \wyniki{A10}
 \paragraph{Analiza.}
-\doUzupelnienia{co wynika z liczb, czy hipoteza się potwierdziła, dlaczego, co mogło zaburzyć pomiar}
+Hipoteza: potwierdzona.
+\begin{itemize}
+\item Najgorszy przypadek, szum losowy przy jakości 100: 511 ms na CUDA i 725 ms na OpenMP. To 5,2 i 2,5 razy dłużej niż dla obrazu testowego przy jakości 90 (98 i 293 ms).
+\item Zwykła treść prawie nie zmienia czasu CUDA: od 95 do 98 ms dla obrazu testowego i zdjęcia przy jakości 50 i 90. Dopiero zdjęcie przy jakości 100 daje 130 ms.
+\item Huffman rośnie z 16 do 363 ms, a plik z 3,6 do 123 MB.
+\item Przewaga CUDA nad OpenMP maleje z 3,0 do 1,4 razy.
+\end{itemize}
+Praca etapów blokowych nie zależy od treści, a RLE, Huffmana i zapisu tak. Przy szumie wąskie gardło przenosi się z karty na entropię na CPU. Klatka szumu zajmuje 4,1 MB, czyli 66\% surowego RGB i 40\% teoretycznego ograniczenia z analizy złożoności (10,2 MB).
 \paragraph{Wniosek.}
-\doUzupelnienia{jedno zdanie i jego skutek dla projektu}
+Czas pozostaje liniowy względem liczby pikseli nawet w najgorszym przypadku, ale stała rośnie do 5 razy. Wyniki dla obrazu testowego nie są najgorszym przypadkiem i trzeba to mówić wprost.

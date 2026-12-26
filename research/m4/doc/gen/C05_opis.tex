@@ -1,0 +1,4 @@
+\paragraph{Cel.} Zmierzyć czas partii i cięcia wejścia dla filmu 1080p o długości 160, 300 i 900 klatek (do 30 s).
+\paragraph{Hipoteza.} Czas partii rośnie liniowo z długością filmu, a sekwencyjne cięcie wejścia zajmuje coraz większą część całości na CUDA.
+\paragraph{Konfiguracja.} 6 konfiguracji, 3 powtórzeń. urządzenie: cpu, cuda; wejście: testsrc:1920x1080:160, testsrc:1920x1080:300, testsrc:1920x1080:900; workery: 8, 2; GOP: 20; transfer: fs.
+Polecenie: \texttt{python research/m4/klaster.py C05}.

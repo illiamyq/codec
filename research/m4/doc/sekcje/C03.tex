@@ -1,0 +1,16 @@
+\subsection{C03. Słabe skalowanie klastra}\label{sec:C03}
+\opis{C03}
+\paragraph{Wyniki.}
+\wyniki{C03}
+\paragraph{Analiza.}
+Hipoteza: potwierdzona częściowo.
+\begin{itemize}
+\item 40 klatek na worker: 1 worker 1451 ms, 2 workery 1762 ms, 4 workery 2268 ms, 8 workerów 4347 ms. Idealnie czas stałby w miejscu.
+\item Efektywność: 0,82 dla 2 workerów, 0,64 dla 4 i 0,33 dla 8.
+\item Pojedyncze zadanie zwalnia z 307 do 930 ms, tak samo jak w C01.
+\item Cięcie wejścia rośnie szybciej niż liczba klatek: 138 ms dla 40 klatek i 2539 ms dla 320. Zakładaliśmy wzrost liniowy.
+\item Razem z cięciem 8 razy większa praca na 8 workerach trwa 4,3 raza dłużej (1,6 i 6,9 s).
+\end{itemize}
+Workery dzielą jeden RAM, a cięcie to jeden wątek, który przepisuje cały film na dysk. Nie sprawdziliśmy, dlaczego rośnie ponad liniowo. Prawdopodobnie małe pliki mieszczą się w buforze zapisu systemu, a większe czekają na dysk.
+\paragraph{Wniosek.}
+System w obecnej postaci nie skaluje się słabo na jednej maszynie: dokładanie workerów razem z pracą wydłuża czas.

@@ -32,7 +32,21 @@ Wariantem końcowym części A jest \texttt{-{}-device cuda -{}-slots 3 -{}-rle 
 \input{gen/eksperymenty}
 
 \section{Wnioski}
-\doUzupelnienia{synteza po wykonaniu eksperymentów: co ogranicza każdy wariant i przy jakim rozmiarze problemu}
+\begin{itemize}
+\item \textbf{CPU i OpenMP} ogranicza wspólna pamięć. Przyspieszenie zatrzymuje się na ok.\ 4 razach w 1080p i 2,9 raza w 4K (A02, A03).
+      Osiem niezależnych koderów zwalnia tak samo jak zadania w klastrze (C01).
+\item \textbf{CUDA} ogranicza karta, głównie kopie przez PCIe: 63\% czasu jej pracy, bez nakładania na jądra (N01). Wariant końcowy jest
+      12 razy szybszy od jednego wątku CPU, a licząc cały proces 3,1 raza (A01).
+\item \textbf{Mały rozmiar problemu} ogranicza start CUDA, ok.\ 130 do 145\,ms. Karta wygrywa od ok.\ 19 klatek 1080p (A06).
+\item \textbf{Najgorsza treść} (szum, jakość 100) przenosi ograniczenie na entropię na CPU i wydłuża czas 5,2 raza (A10).
+\item \textbf{Estymację ruchu} po optymalizacji jądra ogranicza niezrównoleglona reszta pętli (B02).
+\item \textbf{Klaster} na jednej maszynie ogranicza wspólny RAM (C01), a przy krótkich GOP-ach start CUDA na zadanie (C02).
+\item \textbf{Rozdzielczość i długość}: CUDA utrzymuje stały koszt na piksel do 8K (A11) i stałą pamięć do 60\,s filmu (A12).
+      Przy długim filmie 80\% czasu CUDA to czytanie pliku.
+\item \textbf{Cały system} ogranicza sekwencyjne cięcie wejścia. Film 900 klatek zajmuje klastrowi 19,4\,s, a jednemu procesowi CUDA
+      7,8\,s (C05). Efektywność słabego skalowania klastra przy 8 workerach wynosi 0,33 (C03).
+\end{itemize}
+Z 25 eksperymentów wykonaliśmy 22. N03, N04 i N05 wymagają dostępu do liczników GPU.
 
 \appendix
 \input{sekcje/dziennik}

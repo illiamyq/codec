@@ -3,6 +3,13 @@
 \paragraph{Wyniki.}
 \wyniki{A06}
 \paragraph{Analiza.}
-\doUzupelnienia{co wynika z liczb, czy hipoteza się potwierdziła, dlaczego, co mogło zaburzyć pomiar}
+Hipoteza: potwierdzona.
+\begin{itemize}
+\item Model liniowy pasuje bardzo dobrze ($R^2$ powyżej 0,999): OpenMP 29 ms startu i 15,8 ms na klatkę, CUDA 144 ms startu i 9,7 ms na klatkę.
+\item Proste przecinają się przy ok. 19 klatkach 1080p. Pomiar to potwierdza: przy 10 klatkach wygrywa OpenMP (186 i 236 ms), przy 30 CUDA (509 i 436 ms).
+\item Przy 120 klatkach CUDA jest szybsza 1,5 razy (1304 i 1927 ms).
+\item Sama pętla CUDA to 3,2 ms na klatkę. Reszta z 9,7 ms to głównie wczytanie pliku do RAM przed pętlą.
+\end{itemize}
+Start CUDA to utworzenie kontekstu i alokacja pamięci przypiętej i pamięci karty. Płaci się go raz na proces. Przy długim filmie znika, ale wtedy ogranicza już czytanie wejścia.
 \paragraph{Wniosek.}
-\doUzupelnienia{jedno zdanie i jego skutek dla projektu}
+GPU opłaca się od ok. 19 klatek 1080p. W klastrze, gdzie każde zadanie to nowy proces, ten koszt wraca przy każdym GOP.

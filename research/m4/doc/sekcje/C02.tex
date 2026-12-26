@@ -3,6 +3,14 @@
 \paragraph{Wyniki.}
 \wyniki{C02}
 \paragraph{Analiza.}
-\doUzupelnienia{co wynika z liczb, czy hipoteza się potwierdziła, dlaczego, co mogło zaburzyć pomiar}
+Hipoteza: potwierdzona.
+\begin{itemize}
+\item CUDA, wspólny dysk: GOP 5 klatek 4130 ms, GOP 20 klatek 1667 ms, GOP 80 klatek 1115 ms. Długi GOP jest 3,7 raza szybszy.
+\item CPU, wspólny dysk: 3628, 2946 i 2819 ms. Długość GOP zmienia wynik tylko o 29\%.
+\item Przy GOP 5 CUDA przegrywa z CPU, przy GOP 80 wygrywa 2,5 raza.
+\item Narzut na jedno zadanie: ok. 35 ms na CPU i ok. 210 ms na CUDA.
+\item HTTP wydłuża partię o 0,65 do 0,83 s niezależnie od długości GOP, bo zawsze przesyła te same 498 MB (305 do 387 MB/s, tylko w obrębie jednego komputera).
+\end{itemize}
+Worker uruchamia nowy proces na każde zadanie, więc CUDA za każdym razem płaci start kontekstu z A06. Przy 32 zadaniach to ok. 6,7 s pracy na dwa workery. Dodatkowo worker nie podaje opcji \texttt{-{}-rle}, a koder domyślnie wybiera wolniejsze RLE na GPU.
 \paragraph{Wniosek.}
-\doUzupelnienia{jedno zdanie i jego skutek dla projektu}
+Zadania dla GPU muszą być długie, a krótkie lepiej kierować na CPU. Największą poprawę dałby worker, który nie zamyka procesu CUDA między zadaniami.

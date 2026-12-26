@@ -3,6 +3,13 @@
 \paragraph{Wyniki.}
 \wyniki{B01}
 \paragraph{Analiza.}
-\doUzupelnienia{co wynika z liczb, czy hipoteza się potwierdziła, dlaczego, co mogło zaburzyć pomiar}
+Hipoteza: potwierdzona częściowo.
+\begin{itemize}
+\item AVX2 na jednym wątku: 492 zamiast 6916 ms, czyli 14 razy szybciej (10 klatek 1080p, promień 16).
+\item Wątki: kod skalarny przyspiesza 7,7 razy na 16 wątkach, AVX2 5,3 razy.
+\item Razem: z 6916 do 94 ms, czyli 74 razy szybciej.
+\item Do 4 wątków zyski się mnożą (51 razy przy oczekiwanych 52). Przy 8 wątkach AVX2 daje już mniej: 70 razy przy oczekiwanych 93.
+\end{itemize}
+Instrukcja \_mm256\_sad\_epu8 liczy różnice dla 32 bajtów naraz. Estymacja ruchu skaluje się lepiej niż koder intra (7,7 wobec 3,8 razy), bo dużo liczy na małym oknie danych. Czasy AVX2 na 8 wątkach mają duży rozrzut (88 do 143 ms), co pasuje do efektu rozmieszczenia wątków z A04.
 \paragraph{Wniosek.}
-\doUzupelnienia{jedno zdanie i jego skutek dla projektu}
+Wektoryzacja dała więcej niż wszystkie wątki razem. Najpierw warto wykorzystać jeden rdzeń, a dopiero potem dokładać kolejne.

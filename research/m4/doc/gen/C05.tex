@@ -1,0 +1,11 @@
+\begin{center}\footnotesize\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
+\begin{tabular}{lllrrrrrr}\toprule
+urządzenie & wejście & workery & partia [ms] & IQR & $S$ & 95\% PU & cięcie [ms] & zajętość \\ \midrule
+cpu & testsrc:1920x1080:160 & 8 & 2\,016 & 95{,}48 & 1{,}00 & 0{,}908--1{,}10 & 743 & 0{,}905 \\
+cpu & testsrc:1920x1080:300 & 8 & 3\,582 & 129 & 1{,}00 & 0{,}929--1{,}08 & 1\,833 & 0{,}883 \\
+cpu & testsrc:1920x1080:900 & 8 & 11\,086 & 59{,}02 & 1{,}00 & 0{,}989--1{,}01 & 8\,298 & 0{,}924 \\
+cuda & testsrc:1920x1080:160 & 2 & 1\,646 & 13{,}60 & 1{,}22 & 1{,}14--1{,}28 & 518 & 0{,}932 \\
+cuda & testsrc:1920x1080:300 & 2 & 2\,972 & 204 & 1{,}21 & 1{,}04--1{,}28 & 1\,753 & 0{,}914 \\
+cuda & testsrc:1920x1080:900 & 2 & 9\,730 & 270 & 1{,}14 & 1{,}08--1{,}16 & 9\,711 & 0{,}970 \\
+\bottomrule\end{tabular}}\end{center}
+\zrodlo{C05/20261226-135047}{956e2dc}{brak}

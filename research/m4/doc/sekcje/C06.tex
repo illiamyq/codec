@@ -1,0 +1,14 @@
+\subsection{C06. Klaster w 4K}\label{sec:C06}
+\opis{C06}
+\paragraph{Wyniki.}
+\wyniki{C06}
+\paragraph{Analiza.}
+Hipoteza: obalona.
+\begin{itemize}
+\item 60 klatek 4K: 1 worker 7810 ms, 2 workery 4415 ms, 3 workery 3464 ms. Przyspieszenie 1,8 i 2,3 raza.
+\item Dla 2 workerów to tyle samo co w 1080p (1,77 i 1,72 raza, przedziały ufności się pokrywają). Zakładaliśmy, że będzie gorzej.
+\item Pojedyncze zadanie zwalnia z 1233 do 1656 ms przy 3 workerach.
+\end{itemize}
+Już jedna klatka 1080p nie mieści się wygodnie w L3 razem z resztą buforów, więc oba rozmiary korzystają głównie z RAM i skalują się podobnie. To wyjaśnienie jest przypuszczeniem. Większej liczby workerów w 4K nie mierzyliśmy, bo brakłoby pamięci.
+\paragraph{Wniosek.}
+Rozdzielczość nie zmienia zachowania klastra do 3 workerów. O skalowaniu decyduje wspólny RAM, a nie rozmiar klatki.

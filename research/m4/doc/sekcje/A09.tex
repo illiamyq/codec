@@ -3,6 +3,12 @@
 \paragraph{Wyniki.}
 \wyniki{A09}
 \paragraph{Analiza.}
-\doUzupelnienia{co wynika z liczb, czy hipoteza się potwierdziła, dlaczego, co mogło zaburzyć pomiar}
+Hipoteza: potwierdzona.
+\begin{itemize}
+\item Bez restartów (1 segment na klatkę) Huffman trwa 127 ms. Z restartem co wiersz MCU (68 segmentów, ustawienie domyślne) 20,5 ms, czyli 6,2 razy szybciej, a plik rośnie o 0,13\%.
+\item Najkrótszy czas daje 272 segmenty: 18,7 ms przy pliku większym o 0,88\%.
+\item Skrajne rozdrobnienie (restart co MCU, 8160 segmentów) szkodzi podwójnie: 58,8 ms i plik większy o 29,6\%.
+\end{itemize}
+Restart zeruje predykcję DC i wyrównuje strumień do bajtu, więc segmenty można kodować niezależnie. Zbyt małe segmenty to więcej markerów, dopełnień i narzutu na przydział pracy.
 \paragraph{Wniosek.}
-\doUzupelnienia{jedno zdanie i jego skutek dla projektu}
+Domyślny restart co wiersz MCU jest dobrym kompromisem: prawie najkrótszy czas za ułamek procenta rozmiaru.

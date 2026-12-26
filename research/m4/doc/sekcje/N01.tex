@@ -3,6 +3,13 @@
 \paragraph{Wyniki.}
 \wyniki{N01}
 \paragraph{Analiza.}
-\doUzupelnienia{co wynika z liczb, czy hipoteza się potwierdziła, dlaczego, co mogło zaburzyć pomiar}
+Hipoteza: potwierdzona.
+\begin{itemize}
+\item Kopie i jądra nie nakładają się wcale: 0 ms w każdej konfiguracji. Kopie w dwie strony też nie.
+\item Trzy klatki w locie, RLE na CPU: karta zajęta przez 93 z 100 ms. Kopie zajmują 59 ms (63\% tego czasu), a jądra 35 ms. Praca CPU nakłada się na pracę karty przez 66 ms.
+\item RLE na GPU: kopia powrotna skraca się z 28,5 do 4,8 ms, jądra wydłużają się z 35 do 53 ms. Razem karta ma mniej pracy (86 zamiast 93 ms), ale stoi bezczynnie 46 ms zamiast 6 ms.
+\item PCIe: 6,2 do 6,7 GB/s w 1080p. W 4K kopia z CPU do GPU zwalnia w potoku do 4,2 GB/s.
+\end{itemize}
+Przy RLE na GPU liczba symboli jest znana dopiero po zakończeniu jąder, więc ich kopię program zleca w wait(). Trafia ona za klatkę już zleconą wcześniej, CPU na nią czeka, a potem karta stoi, gdy CPU koduje Huffmana i wczytuje następną klatkę. Nakładania nie ma, więc sloty nie pomagają. Winna jest synchronizacja, a nie samo RLE. Przyczyny braku nakładania kopii i jąder nie ustaliliśmy: pomiar pokazuje fakt, nie powód.
 \paragraph{Wniosek.}
-\doUzupelnienia{jedno zdanie i jego skutek dla projektu}
+Obecny potok ogranicza karta, głównie kopie przez PCIe. Dwa kierunki dalszej pracy: nakładanie kopii na jądra i usunięcie czekania w wersji z RLE na GPU.

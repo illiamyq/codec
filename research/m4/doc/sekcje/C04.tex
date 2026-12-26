@@ -1,0 +1,15 @@
+\subsection{C04. Cały system: podział maszyny między workery}\label{sec:C04}
+\opis{C04}
+\paragraph{Wyniki.}
+\wyniki{C04}
+\paragraph{Analiza.}
+Hipoteza: potwierdzona częściowo.
+\begin{itemize}
+\item Osiem rdzeni CPU: 1 worker z 8 wątkami 3985 ms, 2 po 4 wątki 3778 ms, 4 po 2 wątki 3572 ms, 8 po 1 wątku 3636 ms. Różnica to najwyżej 10\%.
+\item Jedna karta: 1 worker CUDA 3764 ms, 2 workery 2571 ms, 3 workery 2076 ms.
+\item Trzeci worker CUDA nadal pomaga (o 19\%), choć zakładaliśmy, że nie.
+\item Najlepszy układ, 3 workery CUDA, jest 1,7 raza szybszy od najlepszego układu CPU.
+\end{itemize}
+Dla CPU podział nie ma dużego znaczenia, bo ogranicza ten sam RAM. Worker CUDA większość czasu nie używa karty: uruchamia proces (ok. 165 do 255 ms na zadanie), czyta plik i koduje entropię. Kilka procesów wypełnia te przerwy. Więcej niż 3 workerów CUDA nie sprawdzaliśmy, żeby nie przekroczyć pamięci laptopa.
+\paragraph{Wniosek.}
+Na tym laptopie najlepsze ustawienie klastra to 3 workery CUDA. Liczba workerów na kartę powinna być parametrem, a nie stałą 1.

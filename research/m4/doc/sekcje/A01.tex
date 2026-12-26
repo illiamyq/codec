@@ -3,6 +3,13 @@
 \paragraph{Wyniki.}
 \wyniki{A01}
 \paragraph{Analiza.}
-\doUzupelnienia{co wynika z liczb, czy hipoteza się potwierdziła, dlaczego, co mogło zaburzyć pomiar}
+Hipoteza: potwierdzona częściowo.
+\begin{itemize}
+\item Czas pętli dla 30 klatek 1080p: CPU 1115 ms, OpenMP 292 ms (3,8 razy szybciej), CUDA v5 z jedną klatką w locie 158 ms (7,1 razy), v5 z trzema klatkami 107 ms (10,4 razy), v6 95 ms (11,7 razy), wariant końcowy 93 ms (12,0 razy, ok. 322 klatki na sekundę).
+\item RLE na GPU (v7, \texttt{-{}-rle} gpu) daje 123 ms, czyli jest o 32\% wolniejsze niż ten sam program z RLE na CPU.
+\item Cały proces, ze startem i wczytaniem pliku: CPU 1339 ms, OpenMP 508 ms, wariant końcowy 434 ms. To 3,1 razy szybciej niż CPU, a nie 12 razy.
+\item krok-openmp (529 ms) i v4 (405 ms) nie mają \texttt{-{}-preload}, więc ich pętla zawiera ok. 264 i 250 ms czytania pliku. Bez tego odczytu wychodzi ok. 265 i 155 ms.
+\end{itemize}
+Największy skok daje przejście na GPU i nakładanie pracy GPU z CPU. Hipoteza myliła się co do v6: szybsze jądro DCT (17,2 na 6,8 ms) skróciło całość ze 107 do 95 ms. Karta jest wąskim gardłem i wykonuje kopie i jądra po kolei (N01), więc każda milisekunda zdjęta z jądra skraca całość.
 \paragraph{Wniosek.}
-\doUzupelnienia{jedno zdanie i jego skutek dla projektu}
+Droga od 1115 do 93 ms to trzy decyzje: wątki, potok z klatkami w locie i szybsze DCT. RLE na GPU w obecnej postaci jest krokiem wstecz.

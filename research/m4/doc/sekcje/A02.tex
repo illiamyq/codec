@@ -3,6 +3,13 @@
 \paragraph{Wyniki.}
 \wyniki{A02}
 \paragraph{Analiza.}
-\doUzupelnienia{co wynika z liczb, czy hipoteza się potwierdziła, dlaczego, co mogło zaburzyć pomiar}
+Hipoteza: potwierdzona.
+\begin{itemize}
+\item Najlepsze przyspieszenie: 4,8 razy dla 720p (14 wątków), 4,0 razy dla 1080p (14 wątków) i tylko 2,9 razy dla 4K (12 wątków).
+\item Dla 1080p 6 wątków daje 3,6 razy, a 16 wątków 3,8 razy. Efektywność spada przy tym z 0,61 do 0,24. Dla 4K zysk kończy się już na 6 wątkach.
+\item Frakcja Karpa-Flatta rośnie z liczbą wątków: dla 1080p z 0,04 do 0,22, dla 4K z 0,18 do 0,31.
+\item Etapy, które dużo liczą (kolor, DCT, kwantyzacja), przyspieszają na 8 wątkach 1080p ok. 4,1 do 4,5 razy. Układanie w bloki 8x8 przyspiesza 1,3 razy, a w 4K wcale (270 i 260 ms).
+\end{itemize}
+Gdyby ograniczała tylko stała część sekwencyjna, frakcja Karpa-Flatta byłaby stała. Rośnie, więc wątki walczą o wspólny zasób. Najbardziej prawdopodobna jest przepustowość RAM: nie skalują się właśnie etapy, które przenoszą dużo danych i mało liczą. Bez liczników sprzętowych CPU to wniosek pośredni, a nie bezpośredni pomiar.
 \paragraph{Wniosek.}
-\doUzupelnienia{jedno zdanie i jego skutek dla projektu}
+Dokładanie wątków przestaje pomagać przy ok. 6 wątkach. Dalszy zysk na CPU wymaga mniejszej liczby przejść przez pamięć, a nie większej liczby wątków.

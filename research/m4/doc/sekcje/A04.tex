@@ -3,6 +3,13 @@
 \paragraph{Wyniki.}
 \wyniki{A04}
 \paragraph{Analiza.}
-\doUzupelnienia{co wynika z liczb, czy hipoteza się potwierdziła, dlaczego, co mogło zaburzyć pomiar}
+Hipoteza: potwierdzona.
+\begin{itemize}
+\item 8 wątków na 8 rdzeniach: 291 ms. 8 wątków na 4 rdzeniach z SMT: 363 ms, czyli o 25\% dłużej.
+\item Drugi wątek na tym samym rdzeniu daje przy 4 rdzeniach 7\% zysku (391 i 363 ms), a przy 8 rdzeniach nic (291 i 293 ms).
+\item 8 wątków przypiętych do osobnych rdzeni jest tak samo szybkie jak 16 wątków, a zajmuje średnio 5,1 zamiast 9,5 procesora logicznego.
+\item Bez przypinania 8 wątków w A02 miało medianę 342 ms i duży rozrzut (IQR 74 ms).
+\end{itemize}
+Wątki SMT dzielą jednostki zmiennoprzecinkowe i pamięć podręczną rdzenia, więc nie dokładają mocy obliczeniowej. Rozrzut bez przypinania pasuje do tego, że system czasem umieszcza dwa wątki na jednym rdzeniu.
 \paragraph{Wniosek.}
-\doUzupelnienia{jedno zdanie i jego skutek dla projektu}
+Najlepsze ustawienie OpenMP to 8 wątków przypiętych do 8 rdzeni: ten sam czas co 16 wątków przy prawie dwa razy mniejszym zużyciu CPU.

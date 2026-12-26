@@ -1,0 +1,15 @@
+\subsection{C05. Cały system: długość filmu}\label{sec:C05}
+\opis{C05}
+\paragraph{Wyniki.}
+\wyniki{C05}
+\paragraph{Analiza.}
+Hipoteza: potwierdzona.
+\begin{itemize}
+\item Czas partii rośnie liniowo z długością filmu: ok. 12 ms na klatkę na 8 workerach CPU i ok. 10 ms na 2 workerach CUDA.
+\item Cięcie wejścia dla 900 klatek trwa 8,3 do 9,7 s. Na CUDA to 50\% całego czasu, a dla 160 klatek 24\%.
+\item Cały film 900 klatek (30 s) przez klaster: 19,4 s, zarówno na CUDA, jak i na CPU.
+\item Ten sam film w jednym zwykłym procesie (A12): 7,8 s na CUDA i 11,2 s na OpenMP, czyli 2,5 i 1,7 raza szybciej niż klaster.
+\end{itemize}
+Koordynator najpierw zapisuje cały film na dysk w kawałkach, a dopiero potem wysyła zadania. To część sekwencyjna, której więcej workerów nie skróci. Nawet nieskończenie szybkie workery nie zejdą poniżej 9,7 s, a jeden proces kończy w 7,8 s. Czasy klastra i jednego procesu pochodzą z osobnych sesji, ale różnica jest dużo większa niż rozrzut.
+\paragraph{Wniosek.}
+Na jednej maszynie klaster przegrywa z jednym procesem. Żeby miał sens także na wielu maszynach, cięcie musi iść równolegle z kodowaniem albo zniknąć: worker może sam czytać swój zakres klatek.

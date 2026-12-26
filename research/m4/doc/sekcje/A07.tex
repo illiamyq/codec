@@ -3,6 +3,12 @@
 \paragraph{Wyniki.}
 \wyniki{A07}
 \paragraph{Analiza.}
-\doUzupelnienia{co wynika z liczb, czy hipoteza się potwierdziła, dlaczego, co mogło zaburzyć pomiar}
+Hipoteza: potwierdzona.
+\begin{itemize}
+\item RLE na CPU: jedna klatka w locie 146 ms, dwie 99 ms (1,5 razy szybciej), trzy 91 ms (1,6 razy). Od trzech do ośmiu czas stoi na 91 do 93 ms.
+\item RLE na GPU: sloty prawie nic nie dają, 120 ms dla jednego i 114 ms dla ośmiu.
+\item Każdy slot dokłada ok. 12,5 MB RAM procesu (333 MB dla jednego, 421 MB dla ośmiu).
+\end{itemize}
+Druga klatka pozwala CPU kodować entropię, gdy karta liczy następną. Trzecia zasypuje resztę przerw. Dalej czas ogranicza sama karta: kopie i jądra trwają razem 93 ms (N01), i na tej podłodze czas się zatrzymuje. Przy RLE na GPU nakładania nie ma wcale, a N01 pokazuje przyczynę.
 \paragraph{Wniosek.}
-\doUzupelnienia{jedno zdanie i jego skutek dla projektu}
+Trzy klatki w locie to właściwe ustawienie. Więcej slotów tylko zajmuje pamięć.
