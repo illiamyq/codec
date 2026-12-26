@@ -2,7 +2,7 @@
 import os
 from dataclasses import dataclass, field
 
-HD, FHD, QHD, UHD = "1280x720", "1920x1080", "2560x1440", "3840x2160"
+HD, FHD, QHD, UHD, UHD8 = "1280x720", "1920x1080", "2560x1440", "3840x2160", "7680x4320"
 ROZMIARY = ["640x360", HD, FHD, QHD, UHD]
 WATKI = [1, 2, 3, 4, 6, 8, 10, 12, 14, 16]
 RDZENIE_FIZYCZNE = [0, 2, 4, 6, 8, 10, 12, 14]
@@ -171,6 +171,46 @@ PLAN = [
          for w in ("fs", "http")],
         metryka="makespan_ms", baza=dict(gop=20), grupa=("device", "wejscie"),
         dodatkowe=("zajetosc_workerow", "narzut_na_zadanie_ms", "transfer_MBps"), powtorzenia=5),
+    Eksperyment(
+        "A11", "A", "run", "Rozdzielczość do 8K",
+        "Sprawdzić, czy przyspieszenie i czas na piksel utrzymują się do 8K: po 10 klatek, czytanych bez wczytywania całości do RAM.",
+        "CUDA utrzymuje czas na piksel do 8K, a przyspieszenie OpenMP dalej spada, bo bufory są coraz większe od pamięci L3.",
+        [dict(seq=seq(r, 10, "film"), **k) for r in (HD, FHD, UHD, UHD8) for k in (CPU, OMP, KONCOWY)],
+        baza=CPU, grupa=("seq",), dodatkowe=("t.wczytanie", "wall_ms", "rss_szczyt_MB"), powtorzenia=5),
+    Eksperyment(
+        "A12", "A", "run", "Długość filmu do 60 s, czytanie z dysku",
+        "Zmierzyć czas całego procesu i pamięć dla filmu 1080p od 1 do 60 s, czytanego klatka po klatce bez wczytywania do RAM.",
+        "Czas rośnie liniowo z długością, a pamięć jest stała. Przy długim filmie CUDA ogranicza czytanie wejścia, a nie karta.",
+        [dict(seq=seq(FHD, f, "film"), **k) for f in (30, 300, 900, 1800) for k in (OMP, KONCOWY)],
+        metryka="wall_ms", baza=OMP, grupa=("seq",), dodatkowe=("t.petla", "t.wczytanie", "rss_szczyt_MB"), powtorzenia=3),
+    Eksperyment(
+        "C03", "C", "klaster", "Słabe skalowanie klastra",
+        "Sprawdzić, czy czas partii pozostaje stały, gdy liczba klatek rośnie razem z liczbą workerów (40 klatek 1080p na worker).",
+        "Efektywność spada podobnie jak w C01, bo workery na jednej maszynie dzielą RAM; cięcie wejścia rośnie liniowo z liczbą klatek.",
+        [dict(workery=w, gop=10, device="cpu", wejscie="fs", seq=seq(FHD, 40 * w)) for w in (1, 2, 4, 8)],
+        metryka="makespan_ms", baza=dict(workery=1), dodatkowe=("ciecie_ms", "zajetosc_workerow", "petla_na_zadanie_ms"),
+        skalowanie="slabe", powtorzenia=3),
+    Eksperyment(
+        "C04", "C", "klaster", "Cały system: podział maszyny między workery",
+        "Znaleźć najlepszy podział tej samej maszyny na workery i wątki oraz sprawdzić, ile procesów CUDA opłaca się na jednej karcie.",
+        "Podział 8 rdzeni na workery i wątki prawie nie zmienia czasu, bo ogranicza RAM. Drugi worker CUDA przyspiesza, trzeci już nie.",
+        [*(dict(workery=w, threads=8 // w, gop=40, device="omp", wejscie="fs", seq=seq(FHD, 320)) for w in (1, 2, 4)),
+         dict(workery=8, gop=40, device="cpu", wejscie="fs", seq=seq(FHD, 320)),
+         *(dict(workery=w, gop=40, device="cuda", wejscie="fs", seq=seq(FHD, 320)) for w in (1, 2, 3))],
+        metryka="makespan_ms", baza=dict(workery=1, device="omp"), dodatkowe=("zajetosc_workerow", "petla_na_zadanie_ms"), powtorzenia=3),
+    Eksperyment(
+        "C05", "C", "klaster", "Cały system: długość filmu",
+        "Zmierzyć czas partii i cięcia wejścia dla filmu 1080p o długości 160, 300 i 900 klatek (do 30 s).",
+        "Czas partii rośnie liniowo z długością filmu, a sekwencyjne cięcie wejścia zajmuje coraz większą część całości na CUDA.",
+        [dict(workery=w, gop=20, device=d, wejscie="fs", seq=seq(FHD, f)) for f in (160, 300, 900) for w, d in ((8, "cpu"), (2, "cuda"))],
+        metryka="makespan_ms", baza=dict(device="cpu"), grupa=("seq",), dodatkowe=("ciecie_ms", "zajetosc_workerow"), powtorzenia=3),
+    Eksperyment(
+        "C06", "C", "klaster", "Klaster w 4K",
+        "Sprawdzić skalowanie klastra dla klatki 4 razy większej niż w C01 (60 klatek 4K). Najwyżej 3 workery, żeby zmieścić się w 8 GB RAM.",
+        "Przyspieszenie jest mniejsze niż w 1080p, bo klatka 4K jeszcze mocniej obciąża wspólny RAM.",
+        [dict(workery=w, gop=10, device="cpu", wejscie="fs", seq=seq(UHD, 60)) for w in (1, 2, 3)],
+        metryka="makespan_ms", baza=dict(workery=1), dodatkowe=("zajetosc_workerow", "petla_na_zadanie_ms"),
+        skalowanie="silne", powtorzenia=3),
 ]
 
 PROBA = bool(os.environ.get("M4_PROBA"))

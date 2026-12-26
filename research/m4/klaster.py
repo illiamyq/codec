@@ -1,6 +1,7 @@
 """Skalowanie klastra (C01, C02): Redis w kontenerze, koordynator i N workerow na tej maszynie.
 
-python research/m4/klaster.py C01 [--powt N]
+python research/m4/klaster.py C01 [--powt N] [--limit S]   po S sekundach konczy, zostawiajac sesje do wznowienia
+python research/m4/klaster.py C01 --wznow [--limit S]      kontynuuje ostatnia nieukonczona sesje
 Kazdy worker CPU dostaje jeden rdzen fizyczny (maska powinowactwa), wiec udaje osobny jednordzeniowy wezel.
 Redis (port 6390) i API (port 8390) sluchaja tylko na 127.0.0.1 i sa usuwane po pomiarze.
 """
@@ -22,12 +23,13 @@ import httpx
 import psutil
 
 from plan import EKSPERYMENTY, PROBA, RDZENIE_FIZYCZNE
-from wspolne import DANE, ROOT, TMP, WEJSCIA, Sesja, exe, ffmpeg, metadane, skrot, sprawdz_maszyne, stan
+from wspolne import DANE, ROOT, TMP, Sesja, exe, metadane, skrot, sprawdz_maszyne, stan, wejscie
 
 sys.path.insert(0, str(ROOT / "cluster"))
 from mycodec_cluster.gop_jobs import split_y4m_sequence  # noqa: E402
 
 REDIS, API, PLIKI = 6390, 8390, 8391
+MIN_RAM_MB = 500
 KONTENER = "mycodec-m4-redis"
 
 
@@ -37,13 +39,7 @@ class CichySerwer(http.server.SimpleHTTPRequestHandler):
 
 
 def film(nazwa):
-    _, rozmiar, klatki = nazwa.split(":")
-    WEJSCIA.mkdir(parents=True, exist_ok=True)
-    plik = WEJSCIA / f"testsrc_{rozmiar}_{klatki}.y4m"
-    if not plik.exists():
-        ffmpeg("-f", "lavfi", "-i", f"testsrc=size={rozmiar}:rate=30", "-frames:v", klatki, "-pix_fmt", "yuv420p",
-               "-f", "yuv4mpegpipe", plik)
-    return plik
+    return wejscie("film:" + nazwa.split(":", 1)[1])
 
 
 def czekaj(warunek, opis, limit=30):
@@ -76,7 +72,7 @@ def redis_start():
 
 
 class Klaster:
-    def __init__(self, workery, device, wyjscie):
+    def __init__(self, workery, device, watki, wyjscie):
         env = {**os.environ, "REDIS_URL": f"redis://127.0.0.1:{REDIS}/0", "PYTHONPATH": str(ROOT / "cluster"),
                "MYCODEC_SCHEDULER": "lpt", "MYCODEC_DISPATCH_BATCH_SIZE": "256"}
         cichy = dict(env=env, cwd=ROOT / "cluster", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -85,8 +81,8 @@ class Klaster:
         ja = psutil.Process()
         maska = ja.cpu_affinity()
         for i in range(workery):
-            if device == "cpu":
-                ja.cpu_affinity([RDZENIE_FIZYCZNE[i % len(RDZENIE_FIZYCZNE)]])
+            if device != "cuda":
+                ja.cpu_affinity([RDZENIE_FIZYCZNE[(i * watki + j) % len(RDZENIE_FIZYCZNE)] for j in range(watki)])
             self.procesy.append(subprocess.Popen(
                 [sys.executable, "-m", "mycodec_cluster.worker", "--id", f"w{i}-{time.time_ns()}", "--capabilities", "intra",
                  "--codec-path", str(exe({})), "--output-dir", str(wyjscie)], **cichy))
@@ -104,7 +100,7 @@ class Klaster:
 
 def partia(k, wspolny):
     wyjscie = wspolny / "wyniki"
-    klaster = Klaster(k["workery"], k["device"], wyjscie)
+    klaster = Klaster(k["workery"], k["device"], k.get("threads", 1), wyjscie)
     try:
         t0 = time.time()
         _, gopy = split_y4m_sequence(film(k["seq"]), wspolny, k["gop"])
@@ -116,7 +112,7 @@ def partia(k, wspolny):
             sciezka = str(g.input_path) if k["wejscie"] == "fs" else \
                 f"http://127.0.0.1:{PLIKI}/{g.input_path.relative_to(wspolny).as_posix()}"
             r = klaster.http.post("/jobs", json=dict(kind="codec", work_units=g.frame_count * w * h, input_path=sciezka,
-                                                     width=w, height=h, device=k["device"]))
+                                                     width=w, height=h, device=k["device"], threads=k.get("threads")))
             r.raise_for_status()
             zlecone.append(r.json()["job_id"])
         rekordy, czekajace = {}, set(zlecone)
@@ -159,21 +155,36 @@ if __name__ == "__main__":
     ap.add_argument("--powt", type=int)
     ap.add_argument("--wymus", action="store_true")
     ap.add_argument("--dane", default=DANE, type=Path)
+    ap.add_argument("--limit", type=float, default=float("inf"))
+    ap.add_argument("--wznow", action="store_true")
     a = ap.parse_args()
     e = EKSPERYMENTY[a.id]
     if e.narzedzie != "klaster":
         raise SystemExit(f"{a.id}: uzyj run.py albo profil.py")
     for k in e.konfiguracje:
         film(k["seq"])
-    powt = a.powt or e.powtorzenia
+    start = time.monotonic()
     wspolny = TMP / "klaster"
     uwagi = sprawdz_maszyne(stan(), a.wymus)
-    s = Sesja(e, {**metadane(e, e.konfiguracje, powt), "uwagi": uwagi, "ziarno": 0}, a.dane)
+    if a.wznow:
+        s = Sesja.wznow(e, a.dane)
+        s.meta["uwagi"] = list(dict.fromkeys([*s.meta["uwagi"], *uwagi]))
+    else:
+        s = Sesja(e, {**metadane(e, e.konfiguracje, a.powt or e.powtorzenia), "uwagi": uwagi, "ziarno": 0,
+                      "partie": 0, "wzorce": {}}, a.dane)
+    powt, wzorce = s.meta["powtorzenia"], s.meta["wzorce"]
     redis_start()
-    los, wzorce = random.Random(0), {}
+    los = random.Random(0)
     try:
         for rep in range(powt + 1):
             for n, k in enumerate(los.sample(e.konfiguracje, len(e.konfiguracje))):
+                if rep * len(e.konfiguracje) + n < s.meta["partie"]:
+                    continue
+                ram = psutil.virtual_memory().available / 1e6
+                if time.monotonic() - start > a.limit or ram < MIN_RAM_MB:
+                    s.zapisz_meta()
+                    print(f"{e.id}: {'za malo RAM' if ram < MIN_RAM_MB else 'limit czasu'} po {s.meta['partie']} partiach, dalej: --wznow")
+                    sys.exit(3)
                 shutil.rmtree(wspolny, ignore_errors=True)
                 wspolny.mkdir(parents=True)
                 serwer = http.server.ThreadingHTTPServer(("127.0.0.1", PLIKI),
@@ -184,9 +195,11 @@ if __name__ == "__main__":
                 finally:
                     serwer.shutdown()
                     serwer.server_close()
-                if wzorce.setdefault((k["seq"], k["gop"]), odcisk) != odcisk:
+                if wzorce.setdefault(f"{k['seq']} {k['gop']}", odcisk) != odcisk:
                     raise SystemExit(f"wynik niezgodny bitowo: {k}")
                 s.dodaj(k, rep, n, m)
+                s.meta["partie"] += 1
+                s.zapisz_meta()
                 print(f"{e.id} rep {rep}/{powt} {k}: {m['makespan_ms']:.0f} ms", flush=True)
     finally:
         subprocess.run(["docker", "stop", KONTENER], capture_output=True)

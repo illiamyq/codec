@@ -82,6 +82,12 @@ def wejscie(nazwa):
     plik = Path(f"{rdzen}.rgb")
     if plik.exists():
         return plik
+    if zrodlo == "film":
+        plik = WEJSCIA / f"testsrc_{rozmiar}_{klatki}.y4m"
+        if not plik.exists():
+            ffmpeg("-f", "lavfi", "-i", f"testsrc=size={rozmiar}:rate=30", "-frames:v", klatki, "-pix_fmt", "yuv420p",
+                   "-f", "yuv4mpegpipe", plik)
+        return plik
     raw = ("-frames:v", klatki, "-f", "rawvideo", "-pix_fmt", "rgb24", plik)
     if zrodlo == "testsrc":
         ffmpeg("-f", "lavfi", "-i", f"testsrc=size={rozmiar}:rate=30", *raw)
@@ -117,7 +123,8 @@ def polecenie(konf, stat, wynik, profil=False):
     we = wejscie(konf["seq"])
     if konf.get("tryb") == "me":
         return [str(program), "me", *flagi, "--json", str(stat), str(we[0]), str(we[1]), str(wynik)]
-    preload = [] if konf.get("wariant") in ("krok-openmp", "v4-gpu-podstawy") else ["--preload"]
+    bez = konf.get("wariant") in ("krok-openmp", "v4-gpu-podstawy") or konf["seq"].startswith("film:")
+    preload = [] if bez else ["--preload"]
     return [str(program), "encode", "--mode", "intra", *flagi, *preload, "--size", konf["seq"].split(":")[1],
             "--fps", "30", "--json", str(stat), str(we), str(wynik)]
 
@@ -213,6 +220,17 @@ class Sesja:
         self.csv = csv.writer(self.plik)
         self.csv.writerow(KLUCZE + ["rep", "kolejnosc", "metryka", "wartosc"])
         self.zapisz_meta()
+
+    @classmethod
+    def wznow(cls, e, katalog):
+        s = cls.__new__(cls)
+        s.dir = sorted((Path(katalog) / e.id).glob("*/meta.json"))[-1].parent
+        s.meta = json.loads((s.dir / "meta.json").read_text(encoding="utf-8"))
+        if s.meta.get("ukonczony"):
+            raise SystemExit(f"{s.dir}: sesja jest juz ukonczona")
+        s.plik = open(s.dir / "pomiary.csv", "a", newline="", encoding="utf-8")
+        s.csv = csv.writer(s.plik)
+        return s
 
     def dodaj(self, konf, rep, kolejnosc, metryki):
         klucz = ["final" if k == "wariant" and k not in konf else

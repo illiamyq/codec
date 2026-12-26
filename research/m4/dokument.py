@@ -20,7 +20,8 @@ NAGLOWKI = {"threads": "wątki", "seq": "wejście", "slots": "sloty", "quality":
             "rdzenie_zajete": "zajęte rdzenie", "rss_szczyt_MB": "RAM [MB]", "plik_B": "plik [B]",
             "t.huffman": "Huffman [ms]", "t.rle": "RLE [ms]", "t.full_search": "przeszukiwanie [ms]", "t.h2d": "H2D [ms]",
             "makespan_ms": "partia [ms]", "zajetosc_workerow": "zajętość", "narzut_na_zadanie_ms": "narzut [ms]",
-            "transfer_MBps": "transfer [MB/s]"}
+            "transfer_MBps": "transfer [MB/s]", "t.wczytanie": "czytanie [ms]", "ciecie_ms": "cięcie [ms]",
+            "petla_na_zadanie_ms": "zadanie [ms]"}
 NCU = {"gpu__time_duration.sum": "czas [ns]",
        "sm__throughput.avg.pct_of_peak_sustained_elapsed": "obliczenia [\\%]",
        "gpu__compute_memory_throughput.avg.pct_of_peak_sustained_elapsed": "pamięć [\\%]",
